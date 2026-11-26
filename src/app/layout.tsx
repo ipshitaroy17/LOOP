@@ -1,3 +1,4 @@
+import { Suspense } from 'react';
 import type { Metadata } from 'next';
 import { spaceGrotesk, dmSans } from '@/fonts';
 import AppShell from '@/components/layout/AppShell';
@@ -21,8 +22,12 @@ export default function RootLayout({
       className={`h-full ${spaceGrotesk.variable} ${dmSans.variable}`}
     >
       <body className="min-h-full flex flex-col font-body bg-cream text-ink">
-        <OfflineBanner />
-        <AppShell>{children}</AppShell>
+        <Suspense fallback={null}>
+          <OfflineBanner />
+        </Suspense>
+        <Suspense fallback={children}>
+          <AppShell>{children}</AppShell>
+        </Suspense>
       </body>
     </html>
   );
