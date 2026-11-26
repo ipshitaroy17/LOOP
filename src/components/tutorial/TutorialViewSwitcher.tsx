@@ -28,81 +28,54 @@ export default function TutorialViewSwitcher({
   const isWritten = activeView === 'written';
   const isGuided = activeView === 'guided';
 
-  // Preserve ?step= when switching into guided mode if already present
-  const effectiveGuidedHref =
-    step && !guidedHref.includes('step=')
-      ? `${guidedHref}${guidedHref.includes('?') ? '&' : '?'}step=${step}`
-      : guidedHref;
-
-  // Preserve ?step= when switching to other modes so back navigation keeps the step
-  const effectiveVideoHref =
-    step && !videoHref.includes('step=')
-      ? `${videoHref}${videoHref.includes('?') ? '&' : '?'}step=${step}`
-      : videoHref;
-
-  const effectiveWrittenHref =
-    step && !writtenHref.includes('step=')
-      ? `${writtenHref}${writtenHref.includes('?') ? '&' : '?'}step=${step}`
-      : writtenHref;
+  const appendStep = (href: string) =>
+    step && !href.includes('step=')
+      ? `${href}${href.includes('?') ? '&' : '?'}step=${step}`
+      : href;
 
   return (
     <div
       role="tablist"
       aria-label="Tutorial learning modes"
-      className={`inline-flex items-center p-1 rounded-full bg-white border border-ink/10 shadow-xs gap-1 ${className}`}
+      className={`flex flex-wrap items-center gap-2.5 ${className}`}
     >
-      {/* Video Mode Tab */}
       <Link
-        href={effectiveVideoHref}
+        href={appendStep(videoHref)}
         role="tab"
         id="tab-video"
         aria-controls="panel-video"
         aria-selected={isVideo}
         tabIndex={isVideo ? 0 : -1}
         scroll={false}
-        className={`px-5 py-2 rounded-full text-sm font-semibold transition-all focus:outline-none focus-visible:ring-2 focus-visible:ring-ink ${
-          isVideo
-            ? 'bg-sage text-ink shadow-xs'
-            : 'text-ink/75 hover:text-ink hover:bg-cream/60'
-        }`}
+        className={`tb ${isVideo ? 'on bg-butter' : 'bg-card'}`}
       >
         Video
       </Link>
 
-      {/* Guided Steps Mode Tab */}
       <Link
-        href={effectiveGuidedHref}
+        href={appendStep(guidedHref)}
         role="tab"
         id="tab-guided"
         aria-controls="panel-guided"
         aria-selected={isGuided}
         tabIndex={isGuided ? 0 : -1}
         scroll={false}
-        className={`px-5 py-2 rounded-full text-sm font-semibold transition-all focus:outline-none focus-visible:ring-2 focus-visible:ring-ink ${
-          isGuided
-            ? 'bg-sage text-ink shadow-xs'
-            : 'text-ink/75 hover:text-ink hover:bg-cream/60'
-        }`}
+        className={`tb ${isGuided ? 'on bg-butter' : 'bg-card'}`}
       >
-        Guided
+        Step by step
       </Link>
 
-      {/* Written Instructions Mode Tab */}
       <Link
-        href={effectiveWrittenHref}
+        href={appendStep(writtenHref)}
         role="tab"
         id="tab-written"
         aria-controls="panel-written"
         aria-selected={isWritten}
         tabIndex={isWritten ? 0 : -1}
         scroll={false}
-        className={`px-5 py-2 rounded-full text-sm font-semibold transition-all focus:outline-none focus-visible:ring-2 focus-visible:ring-ink ${
-          isWritten
-            ? 'bg-sage text-ink shadow-xs'
-            : 'text-ink/75 hover:text-ink hover:bg-cream/60'
-        }`}
+        className={`tb ${isWritten ? 'on bg-butter' : 'bg-card'}`}
       >
-        Written
+        Written pattern
       </Link>
     </div>
   );
