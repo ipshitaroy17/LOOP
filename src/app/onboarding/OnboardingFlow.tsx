@@ -2,7 +2,6 @@
 
 import { useState, useEffect, useRef } from 'react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
 import {
   ONBOARDING_QUESTIONS,
   TOTAL_QUESTIONS,
@@ -34,8 +33,6 @@ export default function OnboardingFlow({
   isEditMode,
   userDisplayName,
 }: OnboardingFlowProps) {
-  const router = useRouter();
-
   const startingStep = !isEditMode && initialPreferences?.current_step
     ? Math.max(1, Math.min(initialPreferences.current_step, TOTAL_QUESTIONS))
     : 1;

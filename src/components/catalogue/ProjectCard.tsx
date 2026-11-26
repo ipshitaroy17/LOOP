@@ -9,43 +9,46 @@ import SaveButton from './SaveButton';
 
 const PASTEL_BGS = ['bg-pink', 'bg-sage', 'bg-lilac', 'bg-butter'];
 
-const SVG_MOTIFS = [
-  // Daisy motif
-  (
-    <svg viewBox="0 0 120 120" width="120" height="120" className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 pointer-events-none" aria-hidden="true">
-      <g stroke="#2A2528" strokeWidth="3" fill="#FFFDF6">
-        {[0, 45, 90, 135, 180, 225, 270, 315].map((a) => (
-          <ellipse key={a} cx="60" cy="26" rx="12" ry="20" transform={`rotate(${a} 60 60)`} />
-        ))}
-        <circle cx="60" cy="60" r="13" fill="#FBE9A0" />
-      </g>
-    </svg>
-  ),
-  // Bunny motif
-  (
-    <svg viewBox="0 0 120 120" width="120" height="120" className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 pointer-events-none" aria-hidden="true">
-      <g stroke="#2A2528" strokeWidth="3" fill="#FFFDF6">
-        <ellipse cx="44" cy="28" rx="10" ry="24" />
-        <ellipse cx="76" cy="28" rx="10" ry="24" />
-        <circle cx="60" cy="76" r="32" />
-        <circle cx="48" cy="72" r="3" fill="#2A2528" />
-        <circle cx="72" cy="72" r="3" fill="#2A2528" />
-        <circle cx="60" cy="84" r="5" fill="#F7C4D0" />
-      </g>
-    </svg>
-  ),
-  // Market tote motif
-  (
-    <svg viewBox="0 0 120 120" width="120" height="120" className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 pointer-events-none" aria-hidden="true">
-      <g stroke="#2A2528" strokeWidth="3" fill="none">
-        <path d="M40 50c0-34 40-34 40 0" />
-        <rect x="24" y="48" width="72" height="56" rx="12" fill="#FBE9A0" />
-        <path d="M24 70h72M24 88h72" strokeDasharray="6 6" />
-      </g>
-    </svg>
-  ),
-  // Blanket motif
-  (
+function ProjectMotif({ index }: { index: number }) {
+  const idx = index % 4;
+  if (idx === 0) {
+    return (
+      <svg viewBox="0 0 120 120" width="120" height="120" className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 pointer-events-none" aria-hidden="true">
+        <g stroke="#2A2528" strokeWidth="3" fill="#FFFDF6">
+          {[0, 45, 90, 135, 180, 225, 270, 315].map((a) => (
+            <ellipse key={a} cx="60" cy="26" rx="12" ry="20" transform={`rotate(${a} 60 60)`} />
+          ))}
+          <circle cx="60" cy="60" r="13" fill="#FBE9A0" />
+        </g>
+      </svg>
+    );
+  }
+  if (idx === 1) {
+    return (
+      <svg viewBox="0 0 120 120" width="120" height="120" className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 pointer-events-none" aria-hidden="true">
+        <g stroke="#2A2528" strokeWidth="3" fill="#FFFDF6">
+          <ellipse cx="44" cy="28" rx="10" ry="24" />
+          <ellipse cx="76" cy="28" rx="10" ry="24" />
+          <circle cx="60" cy="76" r="32" />
+          <circle cx="48" cy="72" r="3" fill="#2A2528" />
+          <circle cx="72" cy="72" r="3" fill="#2A2528" />
+          <circle cx="60" cy="84" r="5" fill="#F7C4D0" />
+        </g>
+      </svg>
+    );
+  }
+  if (idx === 2) {
+    return (
+      <svg viewBox="0 0 120 120" width="120" height="120" className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 pointer-events-none" aria-hidden="true">
+        <g stroke="#2A2528" strokeWidth="3" fill="none">
+          <path d="M40 50c0-34 40-34 40 0" />
+          <rect x="24" y="48" width="72" height="56" rx="12" fill="#FBE9A0" />
+          <path d="M24 70h72M24 88h72" strokeDasharray="6 6" />
+        </g>
+      </svg>
+    );
+  }
+  return (
     <svg viewBox="0 0 120 120" width="120" height="120" className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 pointer-events-none" aria-hidden="true">
       <g stroke="#2A2528" strokeWidth="3">
         {['#F7C4D0', '#FFFDF6', '#D9CCF2', '#FFFDF6', '#BDDBB6', '#FFFDF6', '#D9CCF2', '#FFFDF6', '#F7C4D0'].map((f, k) => (
@@ -53,8 +56,8 @@ const SVG_MOTIFS = [
         ))}
       </g>
     </svg>
-  ),
-];
+  );
+}
 
 interface ProjectCardProps {
   project: Project;
@@ -73,7 +76,6 @@ export default function ProjectCard({
 }: ProjectCardProps) {
   const [hasImgError, setHasImgError] = useState(false);
   const bgClass = PASTEL_BGS[index % PASTEL_BGS.length];
-  const motif = SVG_MOTIFS[index % SVG_MOTIFS.length];
 
   const projectHref = searchQueryString
     ? `/projects/${project.slug}?${searchQueryString}`
@@ -96,7 +98,7 @@ export default function ProjectCard({
             onError={() => setHasImgError(true)}
           />
         ) : (
-          motif
+          <ProjectMotif index={index} />
         )}
 
         {/* Top Left: Save Pill */}

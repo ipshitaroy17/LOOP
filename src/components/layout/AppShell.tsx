@@ -6,12 +6,14 @@ import { usePathname } from 'next/navigation';
 
 export default function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
+  const [prevPathname, setPrevPathname] = useState(pathname);
   const [drawerOpen, setDrawerOpen] = useState(false);
 
-  // Close drawer on navigation or escape key
-  useEffect(() => {
+  // Close drawer on navigation (render-time sync avoids cascading effect renders)
+  if (pathname !== prevPathname) {
+    setPrevPathname(pathname);
     setDrawerOpen(false);
-  }, [pathname]);
+  }
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {

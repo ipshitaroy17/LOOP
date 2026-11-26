@@ -1,39 +1,47 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useSyncExternalStore } from 'react';
+
+function subscribeOnlineStatus(callback: () => void) {
+  window.addEventListener('online', callback);
+  window.addEventListener('offline', callback);
+  return () => {
+    window.removeEventListener('online', callback);
+    window.removeEventListener('offline', callback);
+  };
+}
+
+function getOnlineSnapshot() {
+  return navigator.onLine;
+}
+
+function getServerSnapshot() {
+  return true;
+}
 
 export default function OfflineBanner() {
-  const [isOffline, setIsOffline] = useState(false);
-  const [showBanner, setShowBanner] = useState(false);
+  const isOnline = useSyncExternalStore(
+    subscribeOnlineStatus,
+    getOnlineSnapshot,
+    getServerSnapshot
+  );
+  const [showBackOnline, setShowBackOnline] = useState(false);
+  const [wasOffline, setWasOffline] = useState(!isOnline);
+
+  if (!isOnline && !wasOffline) {
+    setWasOffline(true);
+  } else if (isOnline && wasOffline) {
+    setWasOffline(false);
+    setShowBackOnline(true);
+  }
 
   useEffect(() => {
-    const handleOffline = () => {
-      setIsOffline(true);
-      setShowBanner(true);
-    };
+    if (!showBackOnline) return;
+    const timer = setTimeout(() => setShowBackOnline(false), 3000);
+    return () => clearTimeout(timer);
+  }, [showBackOnline]);
 
-    const handleOnline = () => {
-      setIsOffline(false);
-      setShowBanner(true);
-      const timer = setTimeout(() => setShowBanner(false), 3000);
-      return () => clearTimeout(timer);
-    };
-
-    window.addEventListener('offline', handleOffline);
-    window.addEventListener('online', handleOnline);
-
-    if (typeof navigator !== 'undefined' && !navigator.onLine) {
-      setIsOffline(true);
-      setShowBanner(true);
-    }
-
-    return () => {
-      window.removeEventListener('offline', handleOffline);
-      window.removeEventListener('online', handleOnline);
-    };
-  }, []);
-
-  if (!showBanner) return null;
+  if (isOnline && !showBackOnline) return null;
 
   return (
     <div
@@ -41,10 +49,10 @@ export default function OfflineBanner() {
       aria-live="polite"
       className="fixed top-3 left-1/2 -translate-x-1/2 z-50 px-5 py-2.5 rounded-[14px] border-3 border-ink font-display font-bold text-sm text-ink shadow-[5px_5px_0_#2A2528] transition-all duration-300"
       style={{
-        backgroundColor: isOffline ? 'var(--pk)' : 'var(--sg)',
+        backgroundColor: !isOnline ? 'var(--pk)' : 'var(--sg)',
       }}
     >
-      {isOffline
+      {!isOnline
         ? 'You are offline. Changes may not save until you reconnect.'
         : 'Back online!'}
     </div>

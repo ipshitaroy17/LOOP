@@ -50,6 +50,16 @@ export default function LandingClient({ projects, navSlot }: LandingClientProps)
   const [stepIdx, setStepIdx] = useState(0);
   const [typedAnswer, setTypedAnswer] = useState(DEMO_STEPS[0].a);
 
+  const selectStep = (idx: number) => {
+    setStepIdx(idx);
+    if (
+      typeof window !== 'undefined' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    ) {
+      setTypedAnswer(DEMO_STEPS[idx].a);
+    }
+  };
+
   // Discover preview filter state
   const [catFilter, setCatFilter] = useState('all');
 
@@ -66,7 +76,6 @@ export default function LandingClient({ projects, navSlot }: LandingClientProps)
       window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
     if (reduced) {
-      setTypedAnswer(targetText);
       return;
     }
 
@@ -326,7 +335,7 @@ export default function LandingClient({ projects, navSlot }: LandingClientProps)
                       <button
                         key={st.t}
                         type="button"
-                        onClick={() => setStepIdx(idx)}
+                        onClick={() => selectStep(idx)}
                         className={`tb text-xs px-3 py-1 min-h-[38px] ${
                           stepIdx === idx ? 'on bg-butter' : 'bg-card'
                         }`}
@@ -344,7 +353,7 @@ export default function LandingClient({ projects, navSlot }: LandingClientProps)
                     <button
                       key={st.t}
                       type="button"
-                      onClick={() => setStepIdx(idx)}
+                      onClick={() => selectStep(idx)}
                       className={`block w-full text-left border-3 rounded-[10px] px-3 py-2 text-sm font-medium cursor-pointer transition-colors ${
                         stepIdx === idx
                           ? 'border-ink bg-sage'
@@ -370,7 +379,7 @@ export default function LandingClient({ projects, navSlot }: LandingClientProps)
                   <div className="flex gap-2.5 mt-3">
                     <button
                       type="button"
-                      onClick={() => setStepIdx(Math.max(0, stepIdx - 1))}
+                      onClick={() => selectStep(Math.max(0, stepIdx - 1))}
                       disabled={stepIdx === 0}
                       className="bt bg-card px-4 py-2 text-sm min-h-[42px] disabled:opacity-40"
                     >
@@ -379,7 +388,7 @@ export default function LandingClient({ projects, navSlot }: LandingClientProps)
                     <button
                       type="button"
                       onClick={() =>
-                        setStepIdx(Math.min(DEMO_STEPS.length - 1, stepIdx + 1))
+                        selectStep(Math.min(DEMO_STEPS.length - 1, stepIdx + 1))
                       }
                       disabled={stepIdx === DEMO_STEPS.length - 1}
                       className="bt bg-sage px-4 py-2 text-sm min-h-[42px] flex-1 disabled:opacity-40"
