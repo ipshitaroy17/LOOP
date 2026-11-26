@@ -16,6 +16,12 @@
 -- 3. Reuses the existing public.set_updated_at() trigger function.
 -- 4. RLS enabled and policies named in the established project style.
 -- 5. Grants match existing authenticated-only pattern for user tables.
+--
+-- IMPORTANT — progress photo orphan risk:
+--   Deleting a project_photos row does NOT remove the stored file in the
+--   progress-photos bucket. The application must delete the storage object
+--   first (or in the same operation) before removing the metadata row to
+--   avoid orphaned files in storage.
 -- ============================================================================
 
 -- ----------------------------------------------------------------------------
@@ -55,7 +61,9 @@ create table if not exists public.user_yarn (
 
   constraint user_yarn_name_length    check (char_length(name) between 1 and 80),
   constraint user_yarn_color_hex      check (color is null or color ~ '^#[0-9A-Fa-f]{6}$'),
-  constraint user_yarn_weight_values  check (weight is null or weight in ('lace', 'sport', 'worsted', 'bulky')),
+  constraint user_yarn_weight_values  check (weight is null or weight in (
+    'lace', 'fingering', 'sport', 'dk', 'worsted', 'aran', 'bulky', 'super_bulky'
+  )),
   constraint user_yarn_yardage_nonneg check (yardage >= 0)
 );
 
@@ -64,7 +72,7 @@ comment on table public.user_yarn is
 comment on column public.user_yarn.color is
   'Hex colour string in the form #RRGGBB (e.g. #F7C4D0), or null if unset.';
 comment on column public.user_yarn.weight is
-  'Standard yarn weight category: lace, sport, worsted, or bulky.';
+  'Standard yarn weight category: lace, fingering, sport, dk, worsted, aran, bulky, or super_bulky.';
 
 create index if not exists idx_user_yarn_user_id on public.user_yarn(user_id);
 
@@ -80,7 +88,7 @@ create table if not exists public.user_hooks (
   size       text        not null,
   created_at timestamptz not null default now(),
 
-  constraint user_hooks_size_length check (char_length(size) between 1 and 20),
+  constraint user_hooks_size_length      check (char_length(size) between 1 and 20),
   constraint user_hooks_user_size_unique unique (user_id, size)
 );
 
@@ -100,8 +108,8 @@ create table if not exists public.project_counters (
   value      integer     not null default 0,
   updated_at timestamptz not null default now(),
 
-  constraint project_counters_name_values  check (name in ('rows', 'stitches', 'repeats')),
-  constraint project_counters_value_nonneg check (value >= 0),
+  constraint project_counters_name_values           check (name in ('rows', 'stitches', 'repeats')),
+  constraint project_counters_value_nonneg          check (value >= 0),
   constraint project_counters_user_project_name_unique unique (user_id, project_id, name)
 );
 
@@ -122,7 +130,8 @@ create trigger set_project_counters_updated_at
 -- 2.4  Progress photos
 -- ----------------------------------------------------------------------------
 
--- Storage bucket (private — no public URL access)
+-- Storage bucket (private — no public URL access).
+-- ON CONFLICT DO NOTHING makes this safe to run more than once.
 insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
 values (
   'progress-photos',
@@ -133,7 +142,8 @@ values (
 )
 on conflict (id) do nothing;
 
--- Storage object policies (bucket-scoped via name filter)
+-- Storage object policies (bucket-scoped via bucket_id + foldername check).
+-- All four policies are TO authenticated only; anon has no access.
 
 -- Authenticated users can SELECT their own objects (path starts with their uid)
 drop policy if exists "Authenticated users can read own progress photos" on storage.objects;
@@ -183,23 +193,31 @@ create policy "Authenticated users can delete own progress photos"
     and (storage.foldername(name))[1] = (select auth.uid()::text)
   );
 
--- public.project_photos — metadata table mirroring storage objects
+-- public.project_photos — metadata table mirroring storage objects.
+-- WARNING: Deleting a row here does NOT remove the file from storage.
+--          The application must delete the storage object separately.
 create table if not exists public.project_photos (
   id           uuid        primary key default gen_random_uuid(),
   user_id      uuid        not null references auth.users(id) on delete cascade,
   project_id   uuid        not null references public.projects(id) on delete cascade,
   storage_path text        not null,
+  caption      text,
   created_at   timestamptz not null default now(),
 
   constraint project_photos_path_owns_uid
-    check (storage_path like (user_id::text || '/%'))
+    check (storage_path like (user_id::text || '/%')),
+  constraint project_photos_caption_length
+    check (caption is null or char_length(caption) <= 200)
 );
 
 comment on table public.project_photos is
-  'Metadata for progress photos uploaded to the progress-photos storage bucket.';
+  'Metadata for progress photos uploaded to the progress-photos storage bucket. '
+  'Deleting a row does NOT remove the stored file; the app must delete both.';
 comment on column public.project_photos.storage_path is
   'Object path inside the progress-photos bucket. Must begin with user_id::text || ''/'' '
-  'to enforce ownership in both table and storage layer.';
+  'to enforce ownership at both the table and storage layer.';
+comment on column public.project_photos.caption is
+  'Optional caption for the progress photo. Maximum 200 characters.';
 
 create index if not exists idx_project_photos_user_project
   on public.project_photos(user_id, project_id);

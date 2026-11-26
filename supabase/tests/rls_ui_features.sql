@@ -1,11 +1,11 @@
 -- ============================================================================
 -- LOOP — UI Features RLS & Constraint Verification
--- Milestone: Day 10  |  32 checks
+-- Milestone: Day 10  |  34 checks
 --
 -- Group U1  (8): user_yarn  — isolation, inserts, invalid values
 -- Group U2  (5): user_hooks — isolation, inserts, duplicate key
 -- Group U3  (7): project_counters — isolation, inserts, invalid values
--- Group U4  (7): project_photos   — isolation, inserts, bad storage_path
+-- Group U4  (9): project_photos — isolation, inserts, bad storage_path, caption
 -- Group U5  (5): profiles.settings column, user_projects library index
 --
 -- HOW TO RUN
@@ -18,7 +18,7 @@
 --   ---------|--------------------------------------------------|------------------
 --   U1.1     | User A can insert own yarn                       | PASS
 --   ...
---   SUMMARY  | All 32 checks passed                             | 32 / 32 PASSED
+--   SUMMARY  | All 34 checks passed                             | 34 / 34 PASSED
 --
 -- ON FAILURE:
 --   The script raises an exception listing every failing check id and reason.
@@ -33,10 +33,10 @@
 --   cannot be exercised from the SQL Editor because Supabase storage uses a
 --   separate GoTrue/Storage API layer; storage.objects rows are not directly
 --   insertable from SQL in the hosted environment. The storage policies are
---   therefore NOT tested here. Review them by reading the migration directly.
---   To test them in a local Docker setup, use the Supabase CLI with
---   `supabase test db` after enabling pgTAP, or exercise them via the
---   Supabase Storage client in an integration test.
+--   therefore NOT tested here. Review them by reading the migration directly,
+--   or via supabase/tests/verify_ui_features.sql (read-only inspection).
+--   To test them in a local Docker setup, use the Supabase Storage client in
+--   an integration test.
 -- ============================================================================
 
 create temp table if not exists rls_ui_results (
@@ -95,15 +95,16 @@ values ('ffffffff-ffff-4fff-8fff-ffffffffffff'::uuid,
         'rows', 10)
 on conflict (id) do nothing;
 
-insert into public.project_photos (id, user_id, project_id, storage_path)
+insert into public.project_photos (id, user_id, project_id, storage_path, caption)
 values ('11111111-aaaa-4111-8aaa-111111111111'::uuid,
         'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb'::uuid,
         'cccccccc-cccc-4ccc-8ccc-cccccccccccc'::uuid,
-        'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb/progress-1.jpg')
+        'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb/progress-1.jpg',
+        'User B progress photo')
 on conflict (id) do nothing;
 
 -- ============================================================================
--- DO block: 32 checks accumulated in arrays, inserted after RESET ROLE.
+-- DO block: 34 checks accumulated in arrays, inserted after RESET ROLE.
 --
 -- Design rules (same as rls_verification.sql):
 --   • Negative DML tests catch only insufficient_privilege / check_violation.
@@ -130,7 +131,6 @@ declare
 
   i         integer;
 
-  -- helper to append a result
   procedure rec(id text, desc text, pass boolean, detail text) as $$
   begin
     r_ids   := array_append(r_ids,   id);
@@ -151,16 +151,16 @@ begin
   set local "request.jwt.claim.role" = 'authenticated';
   set local "request.jwt.claim.sub"  = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
 
-  -- U1.1  User A can insert own yarn (valid row)
+  -- U1.1  User A can insert own yarn (valid row, new weight value)
   v_pass := false; v_detail := '';
   begin
     insert into public.user_yarn (user_id, name, color, weight, yardage)
-    values (user_a, 'Sage Cotton', '#BDDBB6', 'worsted', 150);
+    values (user_a, 'Sage Cotton', '#BDDBB6', 'fingering', 150);
     v_pass := true;
   exception when others then
     v_detail := sqlerrm;
   end;
-  call rec('U1.1', 'User A can insert own yarn', v_pass, v_detail);
+  call rec('U1.1', 'User A can insert own yarn (fingering weight)', v_pass, v_detail);
 
   -- U1.2  User A can read own yarn
   v_pass := false; v_detail := '';
@@ -197,7 +197,7 @@ begin
   begin
     insert into public.user_yarn (user_id, name, yardage) values (user_a, 'Bad Yarn', -1);
   exception
-    when check_violation       then v_caught := true;
+    when check_violation        then v_caught := true;
     when insufficient_privilege then v_caught := true;
   end;
   if v_caught then v_pass := true; v_detail := ''; end if;
@@ -209,7 +209,7 @@ begin
     insert into public.user_yarn (user_id, name, color, yardage)
     values (user_a, 'Bad Color', 'notahex', 50);
   exception
-    when check_violation       then v_caught := true;
+    when check_violation        then v_caught := true;
     when insufficient_privilege then v_caught := true;
   end;
   if v_caught then v_pass := true; v_detail := ''; end if;
@@ -251,7 +251,7 @@ begin
   begin
     insert into public.user_hooks (user_id, size) values (user_a, '4.5mm');
   exception
-    when unique_violation      then v_caught := true;
+    when unique_violation       then v_caught := true;
     when insufficient_privilege then v_caught := true;
   end;
   if v_caught then v_pass := true; v_detail := ''; end if;
@@ -345,7 +345,7 @@ begin
     insert into public.project_counters (user_id, project_id, name, value)
     values (user_a, proj_id, 'invalid_name', 0);
   exception
-    when check_violation       then v_caught := true;
+    when check_violation        then v_caught := true;
     when insufficient_privilege then v_caught := true;
   end;
   if v_caught then v_pass := true; v_detail := ''; end if;
@@ -366,72 +366,99 @@ begin
   call rec('U3.7', 'Anonymous cannot read project_counters', v_pass, v_detail);
 
   -- ==========================================================================
-  -- GROUP U4 — project_photos (7 checks)
+  -- GROUP U4 — project_photos (9 checks)
   -- ==========================================================================
   reset role;
   set local role authenticated;
   set local "request.jwt.claim.role" = 'authenticated';
   set local "request.jwt.claim.sub"  = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
 
-  -- U4.1  User A can insert own photo with correct storage_path
+  -- U4.1  User A can insert own photo with correct storage_path and caption
   v_pass := false; v_detail := '';
   begin
-    insert into public.project_photos (user_id, project_id, storage_path)
+    insert into public.project_photos (user_id, project_id, storage_path, caption)
     values (user_a, proj_id,
-            'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/my-photo.jpg');
+            'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/my-photo.jpg',
+            'First row done!');
     v_pass := true;
   exception when others then v_detail := sqlerrm;
   end;
-  call rec('U4.1', 'User A can insert own project photo', v_pass, v_detail);
+  call rec('U4.1', 'User A can insert own project photo with caption', v_pass, v_detail);
 
-  -- U4.2  storage_path with another user''s uid prefix is rejected
+  -- U4.2  storage_path with another user uid prefix is rejected
   v_pass := false; v_detail := 'insert succeeded'; v_caught := false;
   begin
     insert into public.project_photos (user_id, project_id, storage_path)
     values (user_a, proj_id,
             'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb/stolen-photo.jpg');
   exception
-    when check_violation       then v_caught := true;
+    when check_violation        then v_caught := true;
     when insufficient_privilege then v_caught := true;
   end;
   if v_caught then v_pass := true; v_detail := ''; end if;
   call rec('U4.2', 'storage_path with another user uid prefix rejected', v_pass, v_detail);
 
-  -- U4.3  storage_path with no slash prefix is rejected
+  -- U4.3  storage_path with no uid prefix is rejected
   v_pass := false; v_detail := 'insert succeeded'; v_caught := false;
   begin
     insert into public.project_photos (user_id, project_id, storage_path)
     values (user_a, proj_id, 'no-uid-prefix.jpg');
   exception
-    when check_violation       then v_caught := true;
+    when check_violation        then v_caught := true;
     when insufficient_privilege then v_caught := true;
   end;
   if v_caught then v_pass := true; v_detail := ''; end if;
   call rec('U4.3', 'storage_path without uid prefix rejected', v_pass, v_detail);
 
-  -- U4.4  User A can read own photos
+  -- U4.4  Caption over 200 chars is rejected
+  v_pass := false; v_detail := 'insert succeeded'; v_caught := false;
+  begin
+    insert into public.project_photos (user_id, project_id, storage_path, caption)
+    values (user_a, proj_id,
+            'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/long-caption.jpg',
+            repeat('x', 201));
+  exception
+    when check_violation        then v_caught := true;
+    when insufficient_privilege then v_caught := true;
+  end;
+  if v_caught then v_pass := true; v_detail := ''; end if;
+  call rec('U4.4', 'Caption over 200 chars rejected by check constraint', v_pass, v_detail);
+
+  -- U4.5  Caption of exactly 200 chars is accepted
+  v_pass := false; v_detail := '';
+  begin
+    insert into public.project_photos (user_id, project_id, storage_path, caption)
+    values (user_a, proj_id,
+            'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/exact-caption.jpg',
+            repeat('a', 200));
+    v_pass := true;
+  exception when others then v_detail := sqlerrm;
+  end;
+  call rec('U4.5', 'Caption of exactly 200 chars accepted', v_pass, v_detail);
+
+  -- U4.6  User A can read own photos
   v_pass := false; v_detail := '';
   select count(*) into v_count from public.project_photos where user_id = user_a;
   if v_count >= 1 then v_pass := true;
   else v_detail := 'expected >= 1 row, got ' || v_count; end if;
-  call rec('U4.4', 'User A can read own project photos', v_pass, v_detail);
+  call rec('U4.6', 'User A can read own project photos', v_pass, v_detail);
 
-  -- U4.5  User A cannot read User B photos
+  -- U4.7  User A cannot read User B photos
   v_pass := false; v_detail := '';
   select count(*) into v_count from public.project_photos where user_id = user_b;
   if v_count = 0 then v_pass := true;
   else v_detail := 'read ' || v_count || ' row(s) for User B'; end if;
-  call rec('U4.5', 'User A cannot read User B photos', v_pass, v_detail);
+  call rec('U4.7', 'User A cannot read User B photos', v_pass, v_detail);
 
-  -- U4.6  User A cannot delete User B photos
+  -- U4.8  User A cannot delete User B photos
   v_pass := false; v_detail := '';
   delete from public.project_photos where user_id = user_b;
   get diagnostics v_rows = row_count;
   if v_rows = 0 then v_pass := true;
   else v_detail := 'deleted ' || v_rows || ' row(s) for User B'; end if;
-  call rec('U4.6', 'User A cannot delete User B photos', v_pass, v_detail);
+  call rec('U4.8', 'User A cannot delete User B photos', v_pass, v_detail);
 
-  -- U4.7  Anonymous cannot read project_photos
+  -- U4.9  Anonymous cannot read project_photos
   reset role;
   set local role anon;
   set local "request.jwt.claim.role" = 'anon';
@@ -443,7 +470,7 @@ begin
   end;
   if v_count = 0 then v_pass := true;
   else v_detail := 'anon read ' || v_count || ' row(s)'; end if;
-  call rec('U4.7', 'Anonymous cannot read project_photos', v_pass, v_detail);
+  call rec('U4.9', 'Anonymous cannot read project_photos', v_pass, v_detail);
 
   -- ==========================================================================
   -- GROUP U5 — profiles.settings column + library index (5 checks)
@@ -486,7 +513,7 @@ begin
   call rec('U5.3', 'User A cannot read User B profile (settings included)', v_pass, v_detail);
 
   -- U5.4  user_projects library index exists (verify via pg_indexes)
-  reset role;   -- back to session user to query pg_indexes
+  reset role;
   v_pass := false; v_detail := '';
   select count(*) into v_count
   from pg_indexes
@@ -514,23 +541,23 @@ begin
   -- ==========================================================================
   reset role;
 
-  -- Insert all 32 check results as the original session user
-  for i in 1..32 loop
+  -- Insert all 34 check results as the original session user
+  for i in 1..34 loop
     insert into rls_ui_results (check_id, description, status)
     values (r_ids[i], r_descs[i], r_stats[i]);
   end loop;
 
   -- Summary row and failure gate
   if array_length(v_fails, 1) is null then
-    insert into rls_ui_results values ('SUMMARY', 'All 32 checks passed', '32 / 32 PASSED');
+    insert into rls_ui_results values ('SUMMARY', 'All 34 checks passed', '34 / 34 PASSED');
   else
     insert into rls_ui_results values (
       'SUMMARY',
       array_length(v_fails, 1)::text || ' check(s) failed',
-      array_length(v_fails, 1)::text || ' / 32 FAILED'
+      array_length(v_fails, 1)::text || ' / 34 FAILED'
     );
     raise exception
-      'UI FEATURES VERIFICATION FAILED — % of 32 check(s) did not pass. Details: %',
+      'UI FEATURES VERIFICATION FAILED — % of 34 check(s) did not pass. Details: %',
       array_length(v_fails, 1),
       array_to_string(v_fails, ' | ');
   end if;
@@ -539,7 +566,7 @@ end;
 $$;
 
 -- ============================================================================
--- Return visible results (runs only when all 32 checks passed).
+-- Return visible results (runs only when all 34 checks passed).
 -- The ROLLBACK that follows removes all fixtures + result rows atomically.
 -- ============================================================================
 select check_id, description, status
