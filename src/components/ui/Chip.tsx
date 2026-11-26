@@ -9,30 +9,34 @@ export interface ChipProps extends React.HTMLAttributes<HTMLSpanElement> {
     | 'sage-light'
     | 'blush'
     | 'blush-light'
+    | 'pink'
     | 'lilac'
     | 'lilac-light'
     | 'outline'
-    | 'white';
+    | 'white'
+    | 'card';
   size?: 'sm' | 'md';
 }
 
 const variantClasses: Record<NonNullable<ChipProps['variant']>, string> = {
-  default: 'bg-butter text-ink',
-  butter: 'bg-butter text-ink',
-  'butter-light': 'bg-butter-light text-ink',
-  sage: 'bg-sage text-ink',
-  'sage-light': 'bg-sage-light text-sage-dark',
-  blush: 'bg-blush text-ink',
-  'blush-light': 'bg-blush-light text-ink',
-  lilac: 'bg-lilac text-ink',
-  'lilac-light': 'bg-lilac-light text-ink',
-  outline: 'bg-white border border-ink/15 text-ink',
-  white: 'bg-white text-ink shadow-xs',
+  default: 'bg-butter',
+  butter: 'bg-butter',
+  'butter-light': 'bg-butter',
+  sage: 'bg-sage',
+  'sage-light': 'bg-sage',
+  blush: 'bg-pink',
+  'blush-light': 'bg-pink',
+  pink: 'bg-pink',
+  lilac: 'bg-lilac',
+  'lilac-light': 'bg-lilac',
+  outline: 'bg-card',
+  white: 'bg-card',
+  card: 'bg-card',
 };
 
 const sizeClasses = {
-  sm: 'px-2.5 py-0.5 text-[11px] font-semibold',
-  md: 'px-3 py-1 text-xs font-semibold',
+  sm: 'px-2.5 py-0.5 text-xs',
+  md: 'px-3.5 py-1 text-sm',
 };
 
 export default function Chip({
@@ -44,7 +48,7 @@ export default function Chip({
 }: ChipProps) {
   return (
     <span
-      className={`inline-flex items-center gap-1.5 rounded-full select-none ${variantClasses[variant]} ${sizeClasses[size]} ${className}`}
+      className={`tag select-none ${variantClasses[variant]} ${sizeClasses[size]} ${className}`}
       {...props}
     >
       {children}

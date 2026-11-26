@@ -1,11 +1,13 @@
-import type { Metadata } from "next";
-import { fraunces, nunito } from "@/fonts";
-import "./globals.css";
+import type { Metadata } from 'next';
+import { spaceGrotesk, dmSans } from '@/fonts';
+import AppShell from '@/components/layout/AppShell';
+import OfflineBanner from '@/components/ui/OfflineBanner';
+import './globals.css';
 
 export const metadata: Metadata = {
-  title: "loop — Learn it. Loop it. Make it.",
+  title: 'LOOP — Crochet that finally makes sense',
   description:
-    "loop is a crochet learning platform with three connected learning modes: embedded video, written patterns, and guided steps.",
+    'LOOP is a crochet learning platform with connected learning modes: embedded video, written patterns, guided steps, and an AI tutor.',
 };
 
 export default function RootLayout({
@@ -14,8 +16,14 @@ export default function RootLayout({
   children: React.ReactNode;
 }) {
   return (
-    <html lang="en" className={`h-full ${fraunces.variable} ${nunito.variable}`}>
-      <body className="min-h-full flex flex-col font-body">{children}</body>
+    <html
+      lang="en"
+      className={`h-full ${spaceGrotesk.variable} ${dmSans.variable}`}
+    >
+      <body className="min-h-full flex flex-col font-body bg-cream text-ink">
+        <OfflineBanner />
+        <AppShell>{children}</AppShell>
+      </body>
     </html>
   );
 }

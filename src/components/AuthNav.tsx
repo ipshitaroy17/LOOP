@@ -4,9 +4,6 @@ import { createOptionalClient } from '@/lib/supabase/server';
 import PillButton from '@/components/ui/PillButton';
 
 export default async function AuthNav() {
-  // connection() marks this component as request-time, preventing Next.js 16
-  // from flagging the cookie read (via createOptionalClient) as an unstable
-  // prerender value on the otherwise-static landing page.
   await connection();
   const supabase = await createOptionalClient();
   let user = null;
@@ -18,12 +15,12 @@ export default async function AuthNav() {
 
   if (user) {
     return (
-      <div className="flex items-center gap-2 sm:gap-3">
+      <div className="flex items-center gap-3">
         <Link
           href="/my-projects"
-          className="text-sm font-semibold px-3 py-1.5 rounded-full transition-colors hover:text-ink/70 hidden md:inline text-ink"
+          className="font-display font-bold text-sm text-ink px-3 py-1.5 rounded-full hover:bg-butter transition-colors hidden sm:inline"
         >
-          My projects
+          My library
         </Link>
         <PillButton
           variant="primary"
@@ -46,20 +43,19 @@ export default async function AuthNav() {
   }
 
   return (
-    <div className="flex items-center gap-2 sm:gap-3">
+    <div className="flex items-center gap-3">
       <Link
         href="/login"
-        className="text-sm font-semibold rounded-full px-3.5 py-1.5 transition-colors hover:text-ink/70 text-ink"
+        className="bt bg-card px-4 py-2 text-sm min-h-[40px] rounded-[12px]"
       >
         Log in
       </Link>
-      <PillButton
-        variant="primary"
-        size="sm"
+      <Link
         href="/signup"
+        className="bt bg-pink px-4 py-2 text-sm min-h-[40px] rounded-[12px]"
       >
-        Create free account
-      </PillButton>
+        Sign up
+      </Link>
     </div>
   );
 }

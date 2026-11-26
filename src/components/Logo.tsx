@@ -6,50 +6,49 @@ export interface LogoProps {
   'aria-label'?: string;
 }
 
-const sizeClasses: Record<NonNullable<LogoProps['size']>, string> = {
-  sm: 'text-xl',
-  md: 'text-2xl sm:text-3xl',
-  lg: 'text-3xl sm:text-4xl',
-  xl: 'text-5xl sm:text-6xl md:text-7xl',
+const sizeMap: Record<NonNullable<LogoProps['size']>, { text: string; svg: number }> = {
+  sm: { text: 'text-xl', svg: 26 },
+  md: { text: 'text-2xl sm:text-3xl', svg: 34 },
+  lg: { text: 'text-3xl sm:text-4xl', svg: 42 },
+  xl: { text: 'text-5xl sm:text-6xl', svg: 56 },
 };
 
 export default function Logo({
   size = 'md',
   className = '',
-  'aria-label': ariaLabel = 'loop',
+  'aria-label': ariaLabel = 'LOOP',
 }: LogoProps) {
+  const { text, svg } = sizeMap[size];
+
   return (
     <span
-      className={`inline-flex items-center font-display font-bold text-ink tracking-tight select-none ${sizeClasses[size]} ${className}`}
+      className={`inline-flex items-center gap-2 font-display font-bold text-ink select-none tracking-tight ${text} ${className}`}
       aria-label={ariaLabel}
       role="img"
     >
-      <span className="leading-none">l</span>
       <svg
-        viewBox="0 0 50 36"
-        fill="none"
-        xmlns="http://www.w3.org/2000/svg"
-        className="h-[0.58em] w-auto mx-[0.04em] shrink-0 translate-y-[0.06em]"
+        width={svg}
+        height={svg}
+        viewBox="0 0 38 38"
         aria-hidden="true"
+        className="shrink-0"
       >
-        {/* Left ring: blush #F6B8C6 */}
         <circle
-          cx="17.5"
-          cy="18"
-          r="14"
-          stroke="#F6B8C6"
-          strokeWidth="7"
+          cx="19"
+          cy="19"
+          r="15"
+          fill="#D9CCF2"
+          stroke="#2A2528"
+          strokeWidth="3"
         />
-        {/* Right ring: butter #F7E08F */}
-        <circle
-          cx="32.5"
-          cy="18"
-          r="14"
-          stroke="#F7E08F"
-          strokeWidth="7"
+        <path
+          d="M8 15c8-6 14 6 22-1M8 23c8-6 14 6 22-1"
+          fill="none"
+          stroke="#2A2528"
+          strokeWidth="2.5"
         />
       </svg>
-      <span className="leading-none">p</span>
+      <span>LOOP</span>
     </span>
   );
 }

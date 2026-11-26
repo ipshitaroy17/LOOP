@@ -3,23 +3,26 @@ import Link from 'next/link';
 
 export interface PillButtonProps
   extends React.ButtonHTMLAttributes<HTMLButtonElement> {
-  variant?: 'primary' | 'outline';
+  variant?: 'primary' | 'outline' | 'butter' | 'pink' | 'lilac' | 'sage' | 'tab';
   size?: 'sm' | 'md' | 'lg';
   href?: string;
   asLink?: boolean;
 }
 
-const variantClasses = {
-  primary:
-    'bg-sage text-ink border border-transparent hover:bg-sage-dark hover:text-white active:brightness-95',
-  outline:
-    'border border-ink text-ink bg-transparent hover:bg-ink hover:text-cream active:bg-ink/90',
+const variantBgMap: Record<NonNullable<PillButtonProps['variant']>, string> = {
+  primary: 'bg-sage',
+  sage: 'bg-sage',
+  outline: 'bg-card',
+  butter: 'bg-butter',
+  pink: 'bg-pink',
+  lilac: 'bg-lilac',
+  tab: 'bg-card',
 };
 
 const sizeClasses = {
-  sm: 'px-4 py-1.5 text-xs font-semibold',
-  md: 'px-6 py-2.5 text-sm font-semibold',
-  lg: 'px-8 py-3.5 text-base font-semibold',
+  sm: 'px-4 py-1.5 text-sm min-h-[38px] rounded-[12px]',
+  md: 'px-6 py-2.5 text-base min-h-[48px] rounded-[14px]',
+  lg: 'px-8 py-3.5 text-lg min-h-[52px] rounded-[14px]',
 };
 
 export default function PillButton({
@@ -30,7 +33,10 @@ export default function PillButton({
   children,
   ...buttonProps
 }: PillButtonProps) {
-  const baseClasses = `inline-flex items-center justify-center rounded-full transition-all duration-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-ink focus-visible:ring-offset-2 disabled:opacity-50 disabled:pointer-events-none ${variantClasses[variant]} ${sizeClasses[size]} ${className}`;
+  const isTab = variant === 'tab';
+  const baseClasses = isTab
+    ? `tb ${className}`
+    : `bt ${variantBgMap[variant]} ${sizeClasses[size]} ${className}`;
 
   if (href) {
     return (

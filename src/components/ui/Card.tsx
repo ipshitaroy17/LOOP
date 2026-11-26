@@ -12,7 +12,7 @@ export default function Card({
 }: CardProps) {
   return (
     <Component
-      className={`bg-white rounded-[28px] shadow-[0_4px_24px_rgba(46,42,54,0.06)] border border-ink/5 p-6 sm:p-8 transition-shadow ${className}`}
+      className={`c bg-card p-6 sm:p-7 ${className}`}
       {...props}
     >
       {children}
