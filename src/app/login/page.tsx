@@ -1,38 +1,10 @@
 'use client';
 
-import { Suspense, useState } from 'react';
+import { Suspense, useState, useEffect } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import Logo from '@/components/Logo';
 import { signInAction, type AuthActionResult } from '@/app/auth/actions';
-
-/* ── Shared input style helpers ──────────────────────────────── */
-const inputBase =
-  'w-full px-4 py-3 text-sm font-body text-ink bg-cream border transition-all focus:outline-none focus-visible:ring-2 focus-visible:ring-ink placeholder:text-ink/40';
-const inputRadius = 'rounded-2xl'; // 16px
-const inputBorder = (hasError: boolean) =>
-  hasError ? 'border-red-500 border-[1.5px]' : 'border-[#8C8494] border-[1.5px]';
-
-/* ── Dotted yarn SVG line ───────────────────────────────────── */
-function YarnLine() {
-  return (
-    <svg
-      aria-hidden="true"
-      className="w-full max-w-[200px] mt-8 opacity-40"
-      viewBox="0 0 200 20"
-      fill="none"
-      xmlns="http://www.w3.org/2000/svg"
-    >
-      <path
-        d="M4 10 Q 20 2, 36 10 T 68 10 T 100 10 T 132 10 T 164 10 T 196 10"
-        stroke="#4F6B4C"
-        strokeWidth="2.5"
-        strokeDasharray="6 5"
-        strokeLinecap="round"
-      />
-    </svg>
-  );
-}
 
 function LoginForm() {
   const router = useRouter();
@@ -95,131 +67,148 @@ function LoginForm() {
   };
 
   return (
-    /* ── Split layout wrapper ─────────────────────────── */
-    <div className="flex flex-col lg:flex-row w-full min-h-screen">
-      {/* LEFT: sage-light panel */}
-      <div className="flex flex-col items-start justify-center bg-sage-light px-10 py-14 lg:w-[45%] lg:min-h-screen">
-        <Link href="/" aria-label="loop Home" className="mb-10 focus:outline-none focus-visible:ring-2 focus-visible:ring-ink rounded-lg">
-          <Logo size="lg" />
-        </Link>
+    <div className="min-h-screen py-12 px-4 flex flex-col items-center justify-center relative">
+      {/* Decorative floating yarn balls */}
+      <div
+        className="hidden md:block absolute right-12 top-20 w-20 h-20 rounded-full border-3 border-ink bg-pink animate-bounce shadow-[4px_4px_0_#2A2528] pointer-events-none"
+        style={{ animationDuration: '4s' }}
+        aria-hidden="true"
+      />
+      <div
+        className="hidden md:block absolute left-12 bottom-24 w-14 h-14 rounded-full border-3 border-ink bg-butter animate-bounce shadow-[4px_4px_0_#2A2528] pointer-events-none"
+        style={{ animationDuration: '3.2s' }}
+        aria-hidden="true"
+      />
 
-        <h1 className="font-display font-bold text-3xl sm:text-4xl lg:text-[2.75rem] leading-[1.1] text-ink max-w-xs">
-          Welcome back to your loops.
-        </h1>
+      <div className="w-full max-w-[460px] flex flex-col gap-5">
+        <div className="flex justify-center mb-2">
+          <Link href="/" aria-label="loop Home">
+            <Logo size="lg" />
+          </Link>
+        </div>
 
-        <p className="font-body text-ink/70 text-base mt-4 max-w-xs leading-relaxed">
-          Pick up where you left off.
-        </p>
+        {/* ── Auth Card ── */}
+        <div className="c bg-card p-7 sm:p-9 flex flex-col gap-4 relative">
+          {/* Tab switcher */}
+          <div className="flex gap-2.5">
+            <Link
+              href="/login"
+              className="tb on bg-butter flex-1 text-center"
+            >
+              Log in
+            </Link>
+            <Link
+              href="/signup"
+              className="tb bg-card flex-1 text-center"
+            >
+              Sign up
+            </Link>
+          </div>
 
-        <YarnLine />
-      </div>
+          <h1 className="font-display font-bold text-3xl text-ink mt-1">
+            Welcome back
+          </h1>
 
-      {/* RIGHT: white form card */}
-      <div className="flex flex-1 items-center justify-center bg-cream px-6 py-12 lg:px-16">
-        <div className="w-full max-w-sm bg-white rounded-[28px] p-8 sm:p-10 shadow-[0_4px_24px_rgba(46,42,54,0.08)] border border-ink/5">
+          {/* Google Button (Disabled, Coming soon) */}
+          <button
+            type="button"
+            disabled
+            className="bt bg-card opacity-70 cursor-not-allowed flex items-center justify-center gap-2 text-sm"
+            title="Google sign-in is coming soon"
+          >
+            <span className="w-7 h-7 rounded-full border-3 border-ink bg-pink inline-flex items-center justify-center font-bold text-xs shrink-0">
+              G
+            </span>
+            Continue with Google
+            <span className="tag text-[10px] bg-lilac px-2 py-0 ml-1">Coming soon</span>
+          </button>
 
-          <h2 className="font-display font-bold text-2xl text-ink mb-1">Log in</h2>
-          <p className="font-body text-ink/60 text-sm mb-7">
-            Continue your crochet learning journey.
+          <p className="font-display font-bold text-center text-xs text-ink/60 my-0.5">
+            or with email
           </p>
 
-          {/* Global error */}
+          {/* Form Error Banner */}
           {formError && (
             <div
               role="alert"
-              className="mb-5 p-4 rounded-2xl text-sm font-body leading-relaxed bg-red-50 text-red-800 border border-red-200"
+              className="tag bg-pink text-xs px-3 py-2 leading-relaxed"
             >
               {formError}
             </div>
           )}
 
-          <form onSubmit={handleSubmit} noValidate className="space-y-5">
-            {/* Email */}
+          {/* Login Form */}
+          <form onSubmit={handleSubmit} noValidate className="flex flex-col gap-4">
             <div>
-              <label htmlFor="email" className="block text-xs font-bold uppercase tracking-wider text-ink/70 mb-1.5">
-                Email address
+              <label
+                htmlFor="em"
+                className="font-display font-bold text-sm block mb-1"
+              >
+                Email
               </label>
               <input
-                id="email"
+                id="em"
                 name="email"
                 type="email"
-                autoComplete="email"
-                required
                 value={email}
-                onChange={(e) => {
-                  setEmail(e.target.value);
-                  if (fieldErrors.email) setFieldErrors((p) => ({ ...p, email: '' }));
-                }}
+                onChange={(e) => setEmail(e.target.value)}
                 placeholder="you@example.com"
-                className={`${inputBase} ${inputRadius} ${inputBorder(Boolean(fieldErrors.email))}`}
-                aria-invalid={Boolean(fieldErrors.email)}
-                aria-describedby={fieldErrors.email ? 'email-error' : undefined}
+                className="in"
+                required
               />
               {fieldErrors.email && (
-                <p id="email-error" className="mt-1.5 text-xs text-red-600 font-medium font-body">
+                <p className="text-xs font-bold text-red-600 mt-1">
                   {fieldErrors.email}
                 </p>
               )}
             </div>
 
-            {/* Password */}
             <div>
-              <div className="flex items-center justify-between mb-1.5">
-                <label htmlFor="password" className="block text-xs font-bold uppercase tracking-wider text-ink/70">
+              <div className="flex items-center justify-between mb-1">
+                <label
+                  htmlFor="pw"
+                  className="font-display font-bold text-sm"
+                >
                   Password
                 </label>
                 <button
                   type="button"
                   onClick={() => setShowPassword(!showPassword)}
-                  className="text-xs font-semibold text-sage-dark hover:underline underline-offset-2 focus:outline-none focus-visible:ring-2 focus-visible:ring-ink rounded"
-                  aria-label={showPassword ? 'Hide password' : 'Show password'}
+                  className="text-xs font-bold text-ink underline"
                 >
                   {showPassword ? 'Hide' : 'Show'}
                 </button>
               </div>
               <input
-                id="password"
+                id="pw"
                 name="password"
                 type={showPassword ? 'text' : 'password'}
-                autoComplete="current-password"
-                required
                 value={password}
-                onChange={(e) => {
-                  setPassword(e.target.value);
-                  if (fieldErrors.password) setFieldErrors((p) => ({ ...p, password: '' }));
-                }}
-                placeholder="Enter your password"
-                className={`${inputBase} ${inputRadius} ${inputBorder(Boolean(fieldErrors.password))}`}
-                aria-invalid={Boolean(fieldErrors.password)}
-                aria-describedby={fieldErrors.password ? 'password-error' : undefined}
+                onChange={(e) => setPassword(e.target.value)}
+                placeholder="Your password"
+                className="in"
+                required
               />
               {fieldErrors.password && (
-                <p id="password-error" className="mt-1.5 text-xs text-red-600 font-medium font-body">
+                <p className="text-xs font-bold text-red-600 mt-1">
                   {fieldErrors.password}
                 </p>
               )}
             </div>
 
-            {/* Submit */}
-            <div className="pt-1">
-              <button
-                type="submit"
-                disabled={isSubmitting}
-                className="w-full py-3 px-6 rounded-full font-semibold text-sm bg-sage text-ink hover:bg-sage-dark hover:text-white transition-all disabled:opacity-60 disabled:cursor-not-allowed focus:outline-none focus-visible:ring-2 focus-visible:ring-ink cursor-pointer"
-              >
-                {isSubmitting ? 'Logging in…' : 'Log in'}
-              </button>
-            </div>
+            <button
+              type="submit"
+              disabled={isSubmitting}
+              className="bt bg-sage text-lg mt-2 cursor-pointer disabled:opacity-60"
+            >
+              {isSubmitting ? 'Logging in...' : 'Log in'}
+            </button>
           </form>
 
-          {/* Switch to Sign up */}
-          <p className="mt-7 text-center text-sm font-body text-ink/60">
+          <p className="text-xs text-ink/70 text-center mt-1">
             Don&apos;t have an account?{' '}
-            <Link
-              href="/signup"
-              className="font-semibold text-ink hover:text-sage-dark underline underline-offset-2 transition-colors"
-            >
-              Sign up
+            <Link href="/signup" className="font-bold underline text-ink">
+              Create an account
             </Link>
           </p>
         </div>
@@ -230,7 +219,7 @@ function LoginForm() {
 
 export default function LoginPage() {
   return (
-    <Suspense fallback={<div className="min-h-screen bg-cream flex items-center justify-center text-sm text-ink/60">Loading…</div>}>
+    <Suspense fallback={<div className="min-h-screen flex items-center justify-center">Loading...</div>}>
       <LoginForm />
     </Suspense>
   );

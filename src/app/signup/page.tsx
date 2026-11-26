@@ -6,34 +6,6 @@ import { useRouter } from 'next/navigation';
 import Logo from '@/components/Logo';
 import { signUpAction, type AuthActionResult } from '@/app/auth/actions';
 
-/* ── Shared input style helpers ──────────────────────────────── */
-const inputBase =
-  'w-full px-4 py-3 text-sm font-body text-ink bg-cream border transition-all focus:outline-none focus-visible:ring-2 focus-visible:ring-ink placeholder:text-ink/40';
-const inputRadius = 'rounded-2xl';
-const inputBorder = (hasError: boolean) =>
-  hasError ? 'border-red-500 border-[1.5px]' : 'border-[#8C8494] border-[1.5px]';
-
-/* ── Dotted yarn SVG line ───────────────────────────────────── */
-function YarnLine() {
-  return (
-    <svg
-      aria-hidden="true"
-      className="w-full max-w-[200px] mt-8 opacity-40"
-      viewBox="0 0 200 20"
-      fill="none"
-      xmlns="http://www.w3.org/2000/svg"
-    >
-      <path
-        d="M4 10 Q 20 2, 36 10 T 68 10 T 100 10 T 132 10 T 164 10 T 196 10"
-        stroke="#4F6B4C"
-        strokeWidth="2.5"
-        strokeDasharray="6 5"
-        strokeLinecap="round"
-      />
-    </svg>
-  );
-}
-
 export default function SignUpPage() {
   const router = useRouter();
 
@@ -42,7 +14,6 @@ export default function SignUpPage() {
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
-  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
 
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
@@ -99,243 +70,232 @@ export default function SignUpPage() {
         return;
       }
 
-      if (result.confirmationRequired) {
-        setConfirmationEmail(result.email || email);
-      } else {
-        router.push('/dashboard');
-        router.refresh();
+      if (result.confirmationRequired && result.email) {
+        setConfirmationEmail(result.email);
+        setIsSubmitting(false);
+        return;
       }
+
+      router.push('/onboarding');
+      router.refresh();
     } catch {
-      setFormError('An unexpected error occurred. Please try again.');
+      setFormError('Unable to connect to registration service. Please try again.');
     } finally {
       setIsSubmitting(false);
     }
   };
 
-  /* ── Confirmation Required Screen ──────────────────────────── */
   if (confirmationEmail) {
     return (
-      <main className="min-h-screen bg-cream flex items-center justify-center px-4 py-12">
-        <div className="w-full max-w-sm bg-white rounded-[28px] p-8 sm:p-10 shadow-[0_4px_24px_rgba(46,42,54,0.08)] border border-ink/5 text-center">
-          <div
-            className="w-14 h-14 rounded-full mx-auto mb-6 flex items-center justify-center text-2xl font-bold bg-sage text-ink"
-            aria-hidden="true"
-          >
-            ✓
-          </div>
-          <h1 className="font-display font-bold text-2xl text-ink mb-3">Check your email</h1>
-          <p className="font-body text-sm text-ink/70 mb-4 leading-relaxed">
+      <div className="min-h-screen py-12 px-4 flex flex-col items-center justify-center">
+        <div className="w-full max-w-[460px] c bg-card p-8 flex flex-col items-center text-center gap-4">
+          <span className="tag bg-butter text-xs">Verify your email</span>
+          <h1 className="font-display font-bold text-3xl text-ink">
+            Check your inbox
+          </h1>
+          <p className="text-base text-ink/80 leading-relaxed">
             We sent a verification link to{' '}
-            <strong className="font-semibold text-ink">{confirmationEmail}</strong>.
+            <strong className="text-ink">{confirmationEmail}</strong>.
+            Please click the link to confirm your account and start your loops.
           </p>
-          <p className="font-body text-sm text-ink/70 mb-8 leading-relaxed">
-            Click the link in your email to activate your account. Once verified, you can log in to your loop dashboard.
-          </p>
-          <Link
-            href="/login"
-            className="inline-block w-full py-3 px-6 rounded-full font-semibold text-center text-sm bg-sage text-ink hover:bg-sage-dark hover:text-white transition-all"
-          >
-            Go to log in
+          <Link href="/login" className="bt bg-sage text-sm mt-2">
+            Return to Log in
           </Link>
         </div>
-      </main>
+      </div>
     );
   }
 
-  /* ── Sign Up Form ──────────────────────────────────────────── */
   return (
-    <div className="flex flex-col lg:flex-row w-full min-h-screen">
-      {/* LEFT: sage-light panel */}
-      <div className="flex flex-col items-start justify-center bg-sage-light px-10 py-14 lg:w-[45%] lg:min-h-screen">
-        <Link href="/" aria-label="loop Home" className="mb-10 focus:outline-none focus-visible:ring-2 focus-visible:ring-ink rounded-lg">
-          <Logo size="lg" />
-        </Link>
+    <div className="min-h-screen py-12 px-4 flex flex-col items-center justify-center relative">
+      {/* Decorative floating yarn balls */}
+      <div
+        className="hidden md:block absolute right-12 top-20 w-20 h-20 rounded-full border-3 border-ink bg-pink animate-bounce shadow-[4px_4px_0_#2A2528] pointer-events-none"
+        style={{ animationDuration: '4s' }}
+        aria-hidden="true"
+      />
+      <div
+        className="hidden md:block absolute left-12 bottom-24 w-14 h-14 rounded-full border-3 border-ink bg-butter animate-bounce shadow-[4px_4px_0_#2A2528] pointer-events-none"
+        style={{ animationDuration: '3.2s' }}
+        aria-hidden="true"
+      />
 
-        <h1 className="font-display font-bold text-3xl sm:text-4xl lg:text-[2.75rem] leading-[1.1] text-ink max-w-xs">
-          Start your first loop.
-        </h1>
+      <div className="w-full max-w-[460px] flex flex-col gap-5">
+        <div className="flex justify-center mb-2">
+          <Link href="/" aria-label="loop Home">
+            <Logo size="lg" />
+          </Link>
+        </div>
 
-        <p className="font-body text-ink/70 text-base mt-4 max-w-xs leading-relaxed">
-          Create your free account and begin your crochet journey today.
-        </p>
+        {/* ── Auth Card ── */}
+        <div className="c bg-card p-7 sm:p-9 flex flex-col gap-4 relative">
+          {/* Tab switcher */}
+          <div className="flex gap-2.5">
+            <Link
+              href="/signup"
+              className="tb on bg-butter flex-1 text-center"
+            >
+              Sign up
+            </Link>
+            <Link
+              href="/login"
+              className="tb bg-card flex-1 text-center"
+            >
+              Log in
+            </Link>
+          </div>
 
-        <YarnLine />
-      </div>
+          <h1 className="font-display font-bold text-3xl text-ink mt-1">
+            Join LOOP
+          </h1>
 
-      {/* RIGHT: white form card */}
-      <div className="flex flex-1 items-center justify-center bg-cream px-6 py-12 lg:px-16">
-        <div className="w-full max-w-sm bg-white rounded-[28px] p-8 sm:p-10 shadow-[0_4px_24px_rgba(46,42,54,0.08)] border border-ink/5">
+          {/* Google Button (Disabled, Coming soon) */}
+          <button
+            type="button"
+            disabled
+            className="bt bg-card opacity-70 cursor-not-allowed flex items-center justify-center gap-2 text-sm"
+            title="Google sign-in is coming soon"
+          >
+            <span className="w-7 h-7 rounded-full border-3 border-ink bg-pink inline-flex items-center justify-center font-bold text-xs shrink-0">
+              G
+            </span>
+            Continue with Google
+            <span className="tag text-[10px] bg-lilac px-2 py-0 ml-1">Coming soon</span>
+          </button>
 
-          <h2 className="font-display font-bold text-2xl text-ink mb-1">Create account</h2>
-          <p className="font-body text-ink/60 text-sm mb-7">
-            Let&apos;s get you set up.
+          <p className="font-display font-bold text-center text-xs text-ink/60 my-0.5">
+            or with email
           </p>
 
-          {/* Global error */}
+          {/* Form Error Banner */}
           {formError && (
             <div
               role="alert"
-              className="mb-5 p-4 rounded-2xl text-sm font-body leading-relaxed bg-red-50 text-red-800 border border-red-200"
+              className="tag bg-pink text-xs px-3 py-2 leading-relaxed"
             >
               {formError}
             </div>
           )}
 
-          <form onSubmit={handleSubmit} noValidate className="space-y-5">
-            {/* Display Name */}
+          {/* Sign Up Form */}
+          <form onSubmit={handleSubmit} noValidate className="flex flex-col gap-4">
             <div>
-              <label htmlFor="displayName" className="block text-xs font-bold uppercase tracking-wider text-ink/70 mb-1.5">
+              <label
+                htmlFor="displayName"
+                className="font-display font-bold text-sm block mb-1"
+              >
                 Display name
               </label>
               <input
                 id="displayName"
                 name="displayName"
                 type="text"
-                autoComplete="name"
-                required
                 value={displayName}
-                onChange={(e) => {
-                  setDisplayName(e.target.value);
-                  if (fieldErrors.displayName) setFieldErrors((p) => ({ ...p, displayName: '' }));
-                }}
-                placeholder="e.g. Sarah"
-                className={`${inputBase} ${inputRadius} ${inputBorder(Boolean(fieldErrors.displayName))}`}
-                aria-invalid={Boolean(fieldErrors.displayName)}
-                aria-describedby={fieldErrors.displayName ? 'displayName-error' : undefined}
+                onChange={(e) => setDisplayName(e.target.value)}
+                placeholder="What should we call you?"
+                className="in"
+                required
               />
               {fieldErrors.displayName && (
-                <p id="displayName-error" className="mt-1.5 text-xs text-red-600 font-medium font-body">
+                <p className="text-xs font-bold text-red-600 mt-1">
                   {fieldErrors.displayName}
                 </p>
               )}
             </div>
 
-            {/* Email */}
             <div>
-              <label htmlFor="email" className="block text-xs font-bold uppercase tracking-wider text-ink/70 mb-1.5">
-                Email address
+              <label
+                htmlFor="em"
+                className="font-display font-bold text-sm block mb-1"
+              >
+                Email
               </label>
               <input
-                id="email"
+                id="em"
                 name="email"
                 type="email"
-                autoComplete="email"
-                required
                 value={email}
-                onChange={(e) => {
-                  setEmail(e.target.value);
-                  if (fieldErrors.email) setFieldErrors((p) => ({ ...p, email: '' }));
-                }}
+                onChange={(e) => setEmail(e.target.value)}
                 placeholder="you@example.com"
-                className={`${inputBase} ${inputRadius} ${inputBorder(Boolean(fieldErrors.email))}`}
-                aria-invalid={Boolean(fieldErrors.email)}
-                aria-describedby={fieldErrors.email ? 'email-error' : undefined}
+                className="in"
+                required
               />
               {fieldErrors.email && (
-                <p id="email-error" className="mt-1.5 text-xs text-red-600 font-medium font-body">
+                <p className="text-xs font-bold text-red-600 mt-1">
                   {fieldErrors.email}
                 </p>
               )}
             </div>
 
-            {/* Password */}
             <div>
-              <div className="flex items-center justify-between mb-1.5">
-                <label htmlFor="password" className="block text-xs font-bold uppercase tracking-wider text-ink/70">
+              <div className="flex items-center justify-between mb-1">
+                <label
+                  htmlFor="pw"
+                  className="font-display font-bold text-sm"
+                >
                   Password
                 </label>
                 <button
                   type="button"
                   onClick={() => setShowPassword(!showPassword)}
-                  className="text-xs font-semibold text-sage-dark hover:underline underline-offset-2 focus:outline-none focus-visible:ring-2 focus-visible:ring-ink rounded"
-                  aria-label={showPassword ? 'Hide password' : 'Show password'}
+                  className="text-xs font-bold text-ink underline"
                 >
                   {showPassword ? 'Hide' : 'Show'}
                 </button>
               </div>
               <input
-                id="password"
+                id="pw"
                 name="password"
                 type={showPassword ? 'text' : 'password'}
-                autoComplete="new-password"
-                required
                 value={password}
-                onChange={(e) => {
-                  setPassword(e.target.value);
-                  if (fieldErrors.password) setFieldErrors((p) => ({ ...p, password: '' }));
-                }}
-                placeholder="At least 8 characters"
-                className={`${inputBase} ${inputRadius} ${inputBorder(Boolean(fieldErrors.password))}`}
-                aria-invalid={Boolean(fieldErrors.password)}
-                aria-describedby="password-requirements"
+                onChange={(e) => setPassword(e.target.value)}
+                placeholder="At least 8 characters (letter + number)"
+                className="in"
+                required
               />
-              <p id="password-requirements" className="mt-1.5 text-xs text-ink/50 font-body">
-                Must be at least 8 characters, with letters and numbers.
-              </p>
               {fieldErrors.password && (
-                <p className="mt-1 text-xs text-red-600 font-medium font-body">
+                <p className="text-xs font-bold text-red-600 mt-1">
                   {fieldErrors.password}
                 </p>
               )}
             </div>
 
-            {/* Confirm Password */}
             <div>
-              <div className="flex items-center justify-between mb-1.5">
-                <label htmlFor="confirmPassword" className="block text-xs font-bold uppercase tracking-wider text-ink/70">
-                  Confirm password
-                </label>
-                <button
-                  type="button"
-                  onClick={() => setShowConfirmPassword(!showConfirmPassword)}
-                  className="text-xs font-semibold text-sage-dark hover:underline underline-offset-2 focus:outline-none focus-visible:ring-2 focus-visible:ring-ink rounded"
-                  aria-label={showConfirmPassword ? 'Hide confirm password' : 'Show confirm password'}
-                >
-                  {showConfirmPassword ? 'Hide' : 'Show'}
-                </button>
-              </div>
+              <label
+                htmlFor="pw2"
+                className="font-display font-bold text-sm block mb-1"
+              >
+                Confirm password
+              </label>
               <input
-                id="confirmPassword"
+                id="pw2"
                 name="confirmPassword"
-                type={showConfirmPassword ? 'text' : 'password'}
-                autoComplete="new-password"
-                required
+                type={showPassword ? 'text' : 'password'}
                 value={confirmPassword}
-                onChange={(e) => {
-                  setConfirmPassword(e.target.value);
-                  if (fieldErrors.confirmPassword) setFieldErrors((p) => ({ ...p, confirmPassword: '' }));
-                }}
+                onChange={(e) => setConfirmPassword(e.target.value)}
                 placeholder="Repeat your password"
-                className={`${inputBase} ${inputRadius} ${inputBorder(Boolean(fieldErrors.confirmPassword))}`}
-                aria-invalid={Boolean(fieldErrors.confirmPassword)}
-                aria-describedby={fieldErrors.confirmPassword ? 'confirm-error' : undefined}
+                className="in"
+                required
               />
               {fieldErrors.confirmPassword && (
-                <p id="confirm-error" className="mt-1.5 text-xs text-red-600 font-medium font-body">
+                <p className="text-xs font-bold text-red-600 mt-1">
                   {fieldErrors.confirmPassword}
                 </p>
               )}
             </div>
 
-            {/* Submit */}
-            <div className="pt-1">
-              <button
-                type="submit"
-                disabled={isSubmitting}
-                className="w-full py-3 px-6 rounded-full font-semibold text-sm bg-sage text-ink hover:bg-sage-dark hover:text-white transition-all disabled:opacity-60 disabled:cursor-not-allowed focus:outline-none focus-visible:ring-2 focus-visible:ring-ink cursor-pointer"
-              >
-                {isSubmitting ? 'Creating account…' : 'Create account'}
-              </button>
-            </div>
+            <button
+              type="submit"
+              disabled={isSubmitting}
+              className="bt bg-sage text-lg mt-2 cursor-pointer disabled:opacity-60"
+            >
+              {isSubmitting ? 'Creating account...' : 'Create account'}
+            </button>
           </form>
 
-          {/* Switch to Login */}
-          <p className="mt-7 text-center text-sm font-body text-ink/60">
+          <p className="text-xs text-ink/70 text-center mt-1">
             Already have an account?{' '}
-            <Link
-              href="/login"
-              className="font-semibold text-ink hover:text-sage-dark underline underline-offset-2 transition-colors"
-            >
+            <Link href="/login" className="font-bold underline text-ink">
               Log in
             </Link>
           </p>

@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import {
@@ -18,12 +18,16 @@ import {
   saveOnboardingStepAction,
   completeOnboardingAction,
 } from './actions';
+import Logo from '@/components/Logo';
+import gsap from 'gsap';
 
 interface OnboardingFlowProps {
   initialPreferences: OnboardingPreferences | null;
   isEditMode: boolean;
   userDisplayName?: string | null;
 }
+
+const PASTEL_COLORS = ['bg-pink', 'bg-butter', 'bg-lilac', 'bg-sage'];
 
 export default function OnboardingFlow({
   initialPreferences,
@@ -32,7 +36,6 @@ export default function OnboardingFlow({
 }: OnboardingFlowProps) {
   const router = useRouter();
 
-  // If initial preferences exist and not in edit mode, resume from saved step (1-8)
   const startingStep = !isEditMode && initialPreferences?.current_step
     ? Math.max(1, Math.min(initialPreferences.current_step, TOTAL_QUESTIONS))
     : 1;
@@ -44,11 +47,13 @@ export default function OnboardingFlow({
 
   const [isSaving, setIsSaving] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [isCompletedScreen, setIsCompletedScreen] = useState(false);
+
+  const questionContainerRef = useRef<HTMLDivElement>(null);
+  const completionCardRef = useRef<HTMLDivElement>(null);
 
   const currentQuestion: QuestionDefinition = ONBOARDING_QUESTIONS[currentStep - 1];
-
-  // Current answer state for the active step
-  const currentSavedAnswer = answers[currentQuestion.id];
+  const currentSavedAnswer = answers[currentQuestion?.id];
 
   const getSelectedSingle = (): string => {
     if (!currentSavedAnswer || 'skipped' in currentSavedAnswer) return '';
@@ -60,11 +65,6 @@ export default function OnboardingFlow({
     return (currentSavedAnswer as MultipleAnswer).values || [];
   };
 
-  const isCurrentSkipped = Boolean(
-    currentSavedAnswer && 'skipped' in currentSavedAnswer
-  );
-
-  // Handle single selection
   const handleSingleSelect = (optionId: string, optionLabel: string) => {
     setErrorMessage(null);
     setAnswers((prev) => ({
@@ -73,7 +73,6 @@ export default function OnboardingFlow({
     }));
   };
 
-  // Handle multiple selection (toggle)
   const handleMultipleToggle = (optionId: string, optionLabel: string) => {
     setErrorMessage(null);
     setAnswers((prev) => {
@@ -104,344 +103,277 @@ export default function OnboardingFlow({
     });
   };
 
-  // Check if current question has an answer
-  const hasAnswer = Boolean(
-    currentQuestion.type === 'single'
-      ? getSelectedSingle()
-      : getSelectedMultiple().length > 0
+  // GSAP animation on step change
+  useEffect(() => {
+    if (questionContainerRef.current) {
+      if (typeof window !== 'undefined' && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        gsap.fromTo(
+          questionContainerRef.current,
+          { x: 30, opacity: 0 },
+          { x: 0, opacity: 1, duration: 0.4, ease: 'back.out(1.5)' }
+        );
+      }
+    }
+  }, [currentStep]);
+
+  // GSAP Confetti on completion screen
+  useEffect(() => {
+    if (isCompletedScreen && completionCardRef.current) {
+      if (typeof window !== 'undefined' && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        gsap.from(completionCardRef.current, {
+          scale: 0.8,
+          rotate: -4,
+          opacity: 0,
+          duration: 0.7,
+          ease: 'elastic.out(1, 0.55)',
+        });
+
+        // Spawn confetti dots
+        for (let i = 0; i < 24; i++) {
+          const dot = document.createElement('i');
+          dot.className = 'fixed w-3.5 h-3.5 border-3 border-ink rounded-full pointer-events-none z-50';
+          dot.style.left = '50%';
+          dot.style.top = '45%';
+          dot.style.backgroundColor = ['#F7C4D0', '#FBE9A0', '#D9CCF2', '#BDDBB6'][i % 4];
+          document.body.appendChild(dot);
+
+          gsap.to(dot, {
+            x: gsap.utils.random(-320, 320),
+            y: gsap.utils.random(-220, 260),
+            rotation: gsap.utils.random(-360, 360),
+            opacity: 0,
+            duration: gsap.utils.random(1.2, 2.0),
+            ease: 'power3.out',
+            onComplete: () => dot.remove(),
+          });
+        }
+      }
+    }
+  }, [isCompletedScreen]);
+
+  const hasSelectedAnswer = Boolean(
+    currentSavedAnswer &&
+      !('skipped' in currentSavedAnswer) &&
+      (('value' in currentSavedAnswer && currentSavedAnswer.value) ||
+        ('values' in currentSavedAnswer && currentSavedAnswer.values.length > 0))
   );
 
-  // Advance to next question or complete
-  const handleContinue = async () => {
-    if (isSaving) return;
-    setErrorMessage(null);
-
-    // Validate Q1 requirement
-    if (currentQuestion.required && !hasAnswer) {
-      setErrorMessage('Please choose an option to continue.');
+  const handleNext = async () => {
+    if (!hasSelectedAnswer) {
+      setErrorMessage('Please select an option, or click Skip.');
       return;
     }
-
-    setIsSaving(true);
-
-    try {
-      const isFinalStep = currentStep === TOTAL_QUESTIONS;
-
-      if (isFinalStep) {
-        // Complete the entire onboarding flow
-        const result = await completeOnboardingAction({
-          answers,
-          isEditMode,
-        });
-
-        if (!result.success) {
-          setErrorMessage(result.error || 'Failed to complete onboarding. Please try again.');
-          setIsSaving(false);
-          return;
-        }
-
-        router.push('/dashboard');
-        router.refresh();
-        return;
-      }
-
-      // Intermediate step save
-      const answerPayload =
-        currentQuestion.type === 'single'
-          ? getSelectedSingle()
-          : getSelectedMultiple();
-
-      const result = await saveOnboardingStepAction({
-        step: currentStep,
-        answer: answerPayload,
-        skipped: false,
-      });
-
-      if (!result.success) {
-        setErrorMessage(result.error || 'Failed to save progress. Please try again.');
-        setIsSaving(false);
-        return;
-      }
-
-      setCurrentStep((prev) => Math.min(prev + 1, TOTAL_QUESTIONS));
-    } catch {
-      setErrorMessage('Connection error. Your selections have been kept; please try again.');
-    } finally {
-      setIsSaving(false);
-    }
+    const rawAnswer =
+      currentQuestion.type === 'single'
+        ? getSelectedSingle()
+        : getSelectedMultiple();
+    await advanceStep(rawAnswer, false, answers);
   };
 
-  // Skip the current question
   const handleSkip = async () => {
-    if (isSaving || currentQuestion.required) return;
-    setErrorMessage(null);
-    setIsSaving(true);
-
-    try {
-      const nextAnswers: OnboardingAnswers = {
-        ...answers,
-        [currentQuestion.id]: { skipped: true },
-      };
-      setAnswers(nextAnswers);
-
-      const isFinalStep = currentStep === TOTAL_QUESTIONS;
-
-      if (isFinalStep) {
-        const result = await completeOnboardingAction({
-          answers: nextAnswers,
-          isEditMode,
-        });
-
-        if (!result.success) {
-          setErrorMessage(result.error || 'Failed to finish onboarding. Please try again.');
-          setIsSaving(false);
-          return;
-        }
-
-        router.push('/dashboard');
-        router.refresh();
-        return;
-      }
-
-      const result = await saveOnboardingStepAction({
-        step: currentStep,
-        skipped: true,
-      });
-
-      if (!result.success) {
-        setErrorMessage(result.error || 'Failed to record skip. Please retry.');
-        setIsSaving(false);
-        return;
-      }
-
-      setCurrentStep((prev) => Math.min(prev + 1, TOTAL_QUESTIONS));
-    } catch {
-      setErrorMessage('Connection error while skipping. Please try again.');
-    } finally {
-      setIsSaving(false);
+    if (currentQuestion.required) {
+      setErrorMessage('This question is required.');
+      return;
     }
+    const nextAnswers = { ...answers, [currentQuestion.id]: { skipped: true as const } };
+    setAnswers(nextAnswers);
+    await advanceStep(undefined, true, nextAnswers);
   };
 
   const handleBack = () => {
-    if (isSaving || currentStep <= 1) return;
-    setErrorMessage(null);
-    setCurrentStep((prev) => Math.max(1, prev - 1));
+    if (currentStep > 1) {
+      setErrorMessage(null);
+      setCurrentStep((prev) => prev - 1);
+    }
   };
 
-  const progressPercent = Math.round((currentStep / TOTAL_QUESTIONS) * 100);
+  const advanceStep = async (
+    rawAnswer: string | string[] | undefined,
+    skipped: boolean,
+    latestAnswers: OnboardingAnswers
+  ) => {
+    setIsSaving(true);
+    setErrorMessage(null);
+
+    try {
+      if (currentStep < TOTAL_QUESTIONS) {
+        saveOnboardingStepAction({
+          step: currentStep,
+          answer: rawAnswer,
+          skipped,
+        }).catch(() => {});
+        setCurrentStep((prev) => prev + 1);
+        setIsSaving(false);
+      } else {
+        const result = await completeOnboardingAction({
+          answers: latestAnswers,
+          isEditMode,
+        });
+        if (result.success) {
+          setIsCompletedScreen(true);
+        } else {
+          setErrorMessage(result.error || 'Failed to save onboarding responses.');
+        }
+        setIsSaving(false);
+      }
+    } catch {
+      setErrorMessage('Network error while saving. Please try again.');
+      setIsSaving(false);
+    }
+  };
+
+  const selectedAnswerSummaries: string[] = [];
+  Object.values(answers).forEach((ans) => {
+    if ('label' in ans && ans.label) selectedAnswerSummaries.push(ans.label);
+    if ('labels' in ans && ans.labels) selectedAnswerSummaries.push(...ans.labels);
+  });
+
+  // ── Completion Celebration Screen ──
+  if (isCompletedScreen) {
+    return (
+      <div className="min-h-screen py-12 px-4 flex flex-col items-center justify-center">
+        <div
+          ref={completionCardRef}
+          className="c bg-lilac max-w-[700px] w-full p-8 sm:p-12 text-center flex flex-col items-center gap-5 shadow-[9px_9px_0_#2A2528]"
+        >
+          <span className="tag bg-butter text-xs">All set!</span>
+          <h1 className="font-display font-bold text-4xl sm:text-6xl text-ink leading-tight">
+            Your loop is ready.
+          </h1>
+          <p className="text-base sm:text-lg text-ink/80 max-w-lg">
+            Welcome to LOOP{userDisplayName ? `, ${userDisplayName}` : ''}! We’ve tuned your personalized workspace to your craft preferences:
+          </p>
+
+          <div className="flex gap-2.5 flex-wrap justify-center py-2 max-w-xl">
+            {selectedAnswerSummaries.length > 0 ? (
+              selectedAnswerSummaries.map((summary, idx) => (
+                <span
+                  key={idx}
+                  className={`tag text-xs ${PASTEL_COLORS[idx % PASTEL_COLORS.length]}`}
+                >
+                  {summary}
+                </span>
+              ))
+            ) : (
+              <span className="tag bg-card text-xs">Ready for all crochet projects</span>
+            )}
+          </div>
+
+          <div className="pt-4">
+            <Link
+              href="/dashboard"
+              className="bt bg-sage text-lg px-8 py-3.5 inline-flex items-center gap-2"
+            >
+              Go to my dashboard →
+            </Link>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  const progressPercent = Math.round(((currentStep - 1) / TOTAL_QUESTIONS) * 100);
 
   return (
-    <div className="w-full max-w-2xl mx-auto">
-      {/* ── Top Bar / Header ─────────────────────────────────────────────── */}
-      <div className="flex items-center justify-between mb-6">
-        <div>
-          <span
-            className="text-xs font-bold uppercase tracking-wider block mb-1"
-            style={{ color: 'var(--color-sage)' }}
-          >
-            {isEditMode
-              ? 'Edit Learning Preferences'
-              : userDisplayName
-              ? `Welcome, ${userDisplayName}`
-              : 'Personalize Your Experience'}
-          </span>
-          <p className="text-sm font-medium" style={{ color: 'var(--color-charcoal-soft)' }}>
-            Question {currentStep} of {TOTAL_QUESTIONS}
-          </p>
-        </div>
-
-        {isEditMode && (
-          <Link
-            href="/dashboard"
-            className="text-xs font-semibold px-3.5 py-1.5 rounded-full border border-black/10 transition-colors hover:bg-black/5"
-            style={{ color: 'var(--color-charcoal)' }}
-          >
-            Return to dashboard
+    <div className="min-h-screen py-10 px-4 flex flex-col items-center">
+      <div className="w-full max-w-[720px] flex flex-col gap-6">
+        {/* Header Logo */}
+        <div className="flex justify-center mb-1">
+          <Link href="/" aria-label="loop Home">
+            <Logo size="md" />
           </Link>
-        )}
-      </div>
-
-      {/* ── Accessible Progress Bar ──────────────────────────────────────── */}
-      <div
-        role="progressbar"
-        aria-valuenow={currentStep}
-        aria-valuemin={1}
-        aria-valuemax={TOTAL_QUESTIONS}
-        aria-label={`Onboarding progress: Question ${currentStep} of ${TOTAL_QUESTIONS}`}
-        className="w-full h-2 rounded-full overflow-hidden mb-8"
-        style={{ backgroundColor: 'rgba(124, 154, 107, 0.2)' }}
-      >
-        <div
-          className="h-full transition-all duration-300 ease-out rounded-full"
-          style={{
-            width: `${progressPercent}%`,
-            backgroundColor: 'var(--color-sage)',
-          }}
-        />
-      </div>
-
-      {/* ── Question Card ─────────────────────────────────────────────────── */}
-      <div className="bg-white rounded-3xl p-6 sm:p-10 shadow-sm border border-black/5">
-        <h1
-          id="question-heading"
-          className="text-2xl sm:text-3xl font-bold tracking-tight mb-2"
-          style={{ color: 'var(--color-charcoal)' }}
-        >
-          {currentQuestion.prompt}
-        </h1>
-
-        <p className="text-sm mb-6" style={{ color: 'var(--color-charcoal-soft)' }}>
-          {currentQuestion.required ? (
-            <span className="font-semibold text-red-700">* Required</span>
-          ) : currentQuestion.type === 'multiple' ? (
-            <span>Select all that apply, or skip for now</span>
-          ) : (
-            <span>Select one answer, or skip for now</span>
-          )}
-        </p>
-
-        {/* Error Alert */}
-        {errorMessage && (
-          <div
-            role="alert"
-            className="mb-6 p-4 rounded-xl text-sm leading-relaxed"
-            style={{ backgroundColor: '#FDF2F2', color: '#991B1B', border: '1px solid #F87171' }}
-          >
-            {errorMessage}
-          </div>
-        )}
-
-        {/* ── Options Group ───────────────────────────────────────────────── */}
-        <div
-          role={currentQuestion.type === 'single' ? 'radiogroup' : 'group'}
-          aria-labelledby="question-heading"
-          className="grid grid-cols-1 gap-3 sm:gap-3.5 mb-8"
-        >
-          {currentQuestion.options.map((option) => {
-            const isSingleSelected =
-              currentQuestion.type === 'single' && getSelectedSingle() === option.id;
-            const isMultiSelected =
-              currentQuestion.type === 'multiple' &&
-              getSelectedMultiple().includes(option.id);
-            const isSelected = isSingleSelected || isMultiSelected;
-
-            return (
-              <label
-                key={option.id}
-                className="relative flex items-center p-4 sm:p-5 rounded-2xl cursor-pointer border-2 transition-all select-none"
-                style={{
-                  borderColor: isSelected ? 'var(--color-sage)' : '#E5E7EB',
-                  backgroundColor: isSelected ? '#F4F7F2' : '#FAF7F0',
-                }}
-              >
-                {/* Native input for keyboard access and semantics */}
-                {currentQuestion.type === 'single' ? (
-                  <input
-                    type="radio"
-                    name={currentQuestion.id}
-                    value={option.id}
-                    checked={isSingleSelected}
-                    onChange={() => handleSingleSelect(option.id, option.label)}
-                    className="sr-only"
-                    aria-checked={isSingleSelected}
-                  />
-                ) : (
-                  <input
-                    type="checkbox"
-                    name={currentQuestion.id}
-                    value={option.id}
-                    checked={isMultiSelected}
-                    onChange={() => handleMultipleToggle(option.id, option.label)}
-                    className="sr-only"
-                    aria-checked={isMultiSelected}
-                  />
-                )}
-
-                {/* Custom radio/checkbox pill indicator */}
-                <div
-                  className={`w-5 h-5 flex items-center justify-center mr-4 transition-colors ${
-                    currentQuestion.type === 'single' ? 'rounded-full' : 'rounded-md'
-                  }`}
-                  style={{
-                    border: isSelected ? 'none' : '2px solid #9CA3AF',
-                    backgroundColor: isSelected ? 'var(--color-sage)' : 'transparent',
-                  }}
-                  aria-hidden="true"
-                >
-                  {isSelected && (
-                    <span
-                      className="text-xs font-black leading-none"
-                      style={{ color: '#1F1F1F' }}
-                    >
-                      ✓
-                    </span>
-                  )}
-                </div>
-
-                {/* Option text */}
-                <span
-                  className="text-base sm:text-lg font-medium"
-                  style={{
-                    color: isSelected ? '#1F1F1F' : 'var(--color-charcoal)',
-                  }}
-                >
-                  {option.label}
-                </span>
-              </label>
-            );
-          })}
         </div>
 
-        {/* ── Action Buttons Footer ────────────────────────────────────────── */}
-        <div className="flex flex-col-reverse sm:flex-row items-center justify-between gap-3 pt-4 border-t border-black/5">
-          {/* Back button */}
-          <div>
-            {currentStep > 1 ? (
-              <button
-                type="button"
-                onClick={handleBack}
-                disabled={isSaving}
-                className="w-full sm:w-auto px-5 py-2.5 rounded-full text-sm font-semibold border border-black/10 transition-colors hover:bg-black/5 disabled:opacity-50"
-                style={{ color: 'var(--color-charcoal)' }}
-              >
-                Back
-              </button>
-            ) : (
-              <div />
-            )}
+        {/* Progress & Navigation Bar */}
+        <div className="flex items-center gap-3">
+          <button
+            type="button"
+            onClick={handleBack}
+            disabled={currentStep === 1 || isSaving}
+            className="tb text-xs disabled:opacity-40 disabled:cursor-not-allowed"
+          >
+            Back
+          </button>
+
+          <div className="pl flex-1">
+            <b style={{ width: `${Math.max(8, progressPercent)}%` }} />
           </div>
 
-          {/* Forward actions: Continue and Skip */}
-          <div className="w-full sm:w-auto flex flex-col sm:flex-row items-center gap-2.5">
-            {!currentQuestion.required && (
-              <button
-                type="button"
-                onClick={handleSkip}
-                disabled={isSaving}
-                className="w-full sm:w-auto px-5 py-2.5 rounded-full text-sm font-medium transition-colors hover:underline text-center"
-                style={{ color: 'var(--color-charcoal-soft)' }}
-              >
-                {isCurrentSkipped ? 'Skipped (skip again)' : 'Skip for now'}
-              </button>
-            )}
+          <button
+            type="button"
+            onClick={handleSkip}
+            disabled={isSaving || currentQuestion.required}
+            className="tb text-xs disabled:opacity-40 disabled:cursor-not-allowed"
+          >
+            Skip
+          </button>
+        </div>
 
+        {/* Question Area */}
+        <div ref={questionContainerRef} className="flex flex-col gap-4 mt-2">
+          <div className="flex items-center justify-between gap-3">
+            <span className="tag bg-butter text-xs">
+              {currentQuestion.type === 'multiple'
+                ? 'Pick as many as you like'
+                : 'Pick one'}
+            </span>
+            <span className="text-xs font-bold font-display text-ink/70">
+              Question {currentStep} of {TOTAL_QUESTIONS}
+            </span>
+          </div>
+
+          <h1 className="font-display font-bold text-3xl sm:text-5xl text-ink leading-tight">
+            {currentQuestion.prompt}
+          </h1>
+
+          {errorMessage && (
+            <div className="tag bg-pink text-xs self-start" role="alert">
+              {errorMessage}
+            </div>
+          )}
+
+          {/* Option Tiles */}
+          <div className="flex flex-col gap-3.5 mt-2">
+            {currentQuestion.options.map((option, idx) => {
+              const bgCol = PASTEL_COLORS[idx % PASTEL_COLORS.length];
+              const isSelected =
+                currentQuestion.type === 'single'
+                  ? getSelectedSingle() === option.id
+                  : getSelectedMultiple().includes(option.id);
+
+              return (
+                <button
+                  key={option.id}
+                  type="button"
+                  onClick={() =>
+                    currentQuestion.type === 'single'
+                      ? handleSingleSelect(option.id, option.label)
+                      : handleMultipleToggle(option.id, option.label)
+                  }
+                  className={`opt ${bgCol} ${isSelected ? 'on' : ''}`}
+                >
+                  <span className="text-left font-display text-lg sm:text-xl font-bold text-ink">
+                    {option.label}
+                  </span>
+                  <span className="ck" aria-hidden="true" />
+                </button>
+              );
+            })}
+          </div>
+
+          {/* Action Row */}
+          <div className="flex justify-end pt-4">
             <button
               type="button"
-              onClick={handleContinue}
-              disabled={isSaving || (currentQuestion.required && !hasAnswer)}
-              className="w-full sm:w-auto px-8 py-3 rounded-full text-base font-semibold transition-all hover:brightness-105 disabled:opacity-50 disabled:cursor-not-allowed"
-              style={{
-                backgroundColor: 'var(--color-sage)',
-                color: '#1F1F1F',
-              }}
+              onClick={handleNext}
+              disabled={isSaving}
+              className="bt bg-sage text-lg px-8 py-3 self-end cursor-pointer disabled:opacity-60"
             >
               {isSaving
                 ? 'Saving...'
                 : currentStep === TOTAL_QUESTIONS
-                ? isEditMode
-                  ? 'Save changes'
-                  : 'Start learning'
-                : 'Continue'}
+                ? 'Finish'
+                : 'Next'}
             </button>
           </div>
         </div>
