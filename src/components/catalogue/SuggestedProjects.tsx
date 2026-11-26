@@ -3,7 +3,6 @@ import ProjectCard from './ProjectCard';
 import type { Project } from '@/lib/catalogue/types';
 import type { OnboardingPreferences } from '@/lib/onboarding/types';
 import { rankProjectsForUser } from '@/lib/catalogue/recommendations';
-import Chip from '@/components/ui/Chip';
 
 interface SuggestedProjectsProps {
   allProjects: Project[];
@@ -35,14 +34,14 @@ export default function SuggestedProjects({
           >
             Suggested for you
           </h2>
-          <Chip variant="sage-light" size="sm">
+          <span className="tag text-xs bg-sage">
             {isPersonalized ? 'Personalised' : 'Recommended'}
-          </Chip>
+          </span>
         </div>
 
         <Link
           href="/explore"
-          className="inline-flex items-center gap-1.5 text-sm font-semibold text-ink/75 hover:text-ink transition-colors self-start sm:self-auto"
+          className="tag bg-butter text-xs hover:bg-butter/80 transition-colors inline-flex items-center gap-1.5 self-start sm:self-auto"
         >
           <span>Explore all projects</span>
           <span aria-hidden="true">&rarr;</span>
@@ -50,7 +49,7 @@ export default function SuggestedProjects({
       </div>
 
       {projects.length > 0 ? (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 sm:gap-8">
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 sm:gap-7">
           {projects.map((project, idx) => (
             <ProjectCard
               key={project.id}
@@ -61,13 +60,13 @@ export default function SuggestedProjects({
           ))}
         </div>
       ) : (
-        <div className="bg-white rounded-[28px] p-8 sm:p-12 text-center border border-ink/5 shadow-[0_4px_24px_rgba(46,42,54,0.06)]">
-          <p className="font-body text-sm text-ink/75 mb-4">
+        <div className="c bg-card p-8 sm:p-12 text-center">
+          <p className="font-body text-base text-ink/75 mb-4">
             No projects are currently published in the catalogue.
           </p>
           <Link
             href="/explore"
-            className="inline-flex items-center px-6 py-2.5 rounded-full text-xs font-semibold bg-sage text-ink hover:bg-sage-dark hover:text-white transition-all shadow-xs"
+            className="bt bg-sage text-sm"
           >
             Visit Explore page
           </Link>

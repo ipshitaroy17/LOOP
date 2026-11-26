@@ -32,7 +32,6 @@ export default function SaveButton({
   }
 
   const handleToggle = async (e: React.MouseEvent<HTMLButtonElement>) => {
-    // CRITICAL: Stop event from bubbling to parent <Link> or card containers
     e.preventDefault();
     e.stopPropagation();
 
@@ -40,14 +39,12 @@ export default function SaveButton({
     setErrorMessage(null);
 
     const nextSavedState = !isSaved;
-    // Optimistic UI update
     setIsSaved(nextSavedState);
 
     startTransition(async () => {
       const result = await toggleSaveProjectAction(projectId, isSaved);
 
       if (result.requiresAuth) {
-        // Rollback optimistic state
         setIsSaved(isSaved);
         const currentPath = window.location.pathname + window.location.search;
         router.push(`/login?redirect=${encodeURIComponent(currentPath)}`);
@@ -55,7 +52,6 @@ export default function SaveButton({
       }
 
       if (!result.success) {
-        // Rollback on failure
         setIsSaved(isSaved);
         setErrorMessage(result.error || 'Failed to update saved status.');
       } else {
@@ -70,11 +66,11 @@ export default function SaveButton({
 
   const bookmarkIcon = (
     <svg
-      className={variant === 'card' ? 'w-4 h-4' : 'w-4 h-4'}
+      className="w-3.5 h-3.5 shrink-0"
       viewBox="0 0 24 24"
       fill={isSaved ? 'currentColor' : 'none'}
       stroke="currentColor"
-      strokeWidth={isSaved ? '1.5' : '2'}
+      strokeWidth={isSaved ? '2' : '2.5'}
       strokeLinecap="round"
       strokeLinejoin="round"
       aria-hidden="true"
@@ -96,48 +92,42 @@ export default function SaveButton({
           disabled={isPending}
           aria-label={accessibleLabel}
           aria-pressed={isSaved}
-          className={`inline-flex items-center gap-2 px-5 py-2.5 rounded-full text-xs font-semibold shadow-sm transition-all focus:outline-none focus-visible:ring-2 focus-visible:ring-[#7C9A6B] focus-visible:ring-offset-2 disabled:opacity-60 cursor-pointer ${
-            isSaved
-              ? 'bg-[#E8F3E5] text-[#2C5A24] border border-[#7C9A6B]/30 hover:bg-[#DDECD9]'
-              : 'bg-white text-[#2D2D2D] border border-black/10 hover:bg-black/5'
+          className={`bt py-2 px-5 min-h-[44px] text-sm gap-2 cursor-pointer ${
+            isSaved ? 'bg-butter' : 'bg-card'
           }`}
         >
           {bookmarkIcon}
-          <span>{isPending ? 'Updating...' : isSaved ? 'Saved to My Projects' : 'Save project'}</span>
+          <span>{isSaved ? 'Saved in library' : 'Save to library'}</span>
         </button>
         {errorMessage && (
-          <p className="text-xs text-red-600 font-medium mt-1">{errorMessage}</p>
+          <span className="tag text-xs bg-pink mt-1" role="alert">
+            {errorMessage}
+          </span>
         )}
       </div>
     );
   }
 
-  // Card variant: compact, unobtrusive floating button
   return (
-    <div className="relative inline-flex items-center">
+    <div className="relative">
       <button
         type="button"
         onClick={handleToggle}
         disabled={isPending}
         aria-label={accessibleLabel}
         aria-pressed={isSaved}
-        title={isSaved ? 'Saved to My Projects' : 'Save to My Projects'}
-        className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-full text-xs font-medium backdrop-blur-sm shadow-sm transition-all focus:outline-none focus-visible:ring-2 focus-visible:ring-[#7C9A6B] focus-visible:ring-offset-2 disabled:opacity-60 cursor-pointer ${
-          isSaved
-            ? 'bg-[#E8F3E5]/95 text-[#2C5A24] border border-[#7C9A6B]/40 hover:bg-[#DDECD9]'
-            : 'bg-white/95 text-[#2D2D2D] border border-black/10 hover:bg-white hover:text-black'
+        className={`tag text-xs flex items-center gap-1.5 cursor-pointer transition-transform hover:scale-105 active:scale-95 ${
+          isSaved ? 'bg-butter' : 'bg-card'
         }`}
       >
         {bookmarkIcon}
-        <span className="hidden xs:inline sm:inline text-[11px] font-semibold">
-          {isPending ? '...' : isSaved ? 'Saved' : 'Save'}
-        </span>
+        <span>{isSaved ? 'Saved' : 'Save'}</span>
       </button>
 
       {errorMessage && (
         <span
+          className="tag text-xs bg-pink absolute top-full left-0 mt-1 z-30 whitespace-nowrap"
           role="alert"
-          className="absolute top-full left-0 mt-1 whitespace-nowrap z-30 px-2 py-1 bg-red-800 text-white text-[10px] rounded shadow-md"
         >
           {errorMessage}
         </span>
@@ -145,4 +135,3 @@ export default function SaveButton({
     </div>
   );
 }
-

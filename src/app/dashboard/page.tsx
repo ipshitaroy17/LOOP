@@ -2,25 +2,17 @@ import { createClient } from '@/lib/supabase/server';
 import { redirect } from 'next/navigation';
 import { connection } from 'next/server';
 import Link from 'next/link';
-import Logo from '@/components/Logo';
-import PillButton from '@/components/ui/PillButton';
 import type { OnboardingPreferences, MultipleAnswer, SingleAnswer } from '@/lib/onboarding/types';
 import SuggestedProjects from '@/components/catalogue/SuggestedProjects';
 import { getPublishedProjects } from '@/lib/catalogue/queries';
 import { getUserSavedProjectIds } from '@/lib/catalogue/saved-projects';
 
-// Allow blocking route for runtime cookies authentication
 export const instant = false;
 
 export default async function DashboardPage() {
-  // connection() signals to Next.js 16 that this route renders at request time,
-  // preventing prerender errors from Supabase auth's internal Date.now() token checks
-  // and Date formatting.
   await connection();
-
   const supabase = await createClient();
 
-  // Validate authenticated identity on the server
   const {
     data: { user },
     error: userError,
@@ -30,14 +22,12 @@ export default async function DashboardPage() {
     redirect('/login?redirect=/dashboard');
   }
 
-  // Fetch the user's profile under their authenticated RLS policy
   const { data: profile } = await supabase
     .from('profiles')
     .select('*')
     .eq('id', user.id)
     .maybeSingle();
 
-  // If user has not completed onboarding, redirect to onboarding flow
   if (profile && !profile.onboarding_completed) {
     redirect('/onboarding');
   }
@@ -49,8 +39,6 @@ export default async function DashboardPage() {
     user.email?.split('@')[0] ||
     'Crochet Learner';
 
-  const avatarInitial = displayName.trim().charAt(0).toUpperCase() || 'U';
-
   const memberSince = user.created_at
     ? new Date(user.created_at).toLocaleDateString('en-US', {
         month: 'long',
@@ -58,12 +46,9 @@ export default async function DashboardPage() {
       })
     : null;
 
-  // Extract saved preferences for the summary card
   const preferences = (profile?.onboarding_preferences as unknown as OnboardingPreferences) || null;
   const answers = preferences?.answers || {};
 
-  // Fetch published catalogue projects for discovery suggestions
-  // and user's saved project IDs to accurately reflect saved state
   const [catalogueResult, savedProjectIdsSet] = await Promise.all([
     getPublishedProjects({}, 20),
     getUserSavedProjectIds(),
@@ -96,195 +81,169 @@ export default async function DashboardPage() {
     if ('skipped' in answers.learning_style) {
       learningModeLabel = 'Skipped for now';
     } else {
-      learningModeLabel = (answers.learning_style as SingleAnswer).label || 'Not specified';
+      const single = answers.learning_style as SingleAnswer;
+      learningModeLabel = single.label || 'Not specified';
     }
   }
 
   return (
-    <div className="min-h-screen flex flex-col bg-cream text-ink">
-      {/* ── Dashboard Navigation Bar ────────────────────────────────────────── */}
-      <header className="w-full px-6 py-5 flex items-center justify-between border-b border-ink/5 bg-cream">
-        <div className="flex items-center gap-6 sm:gap-8">
+    <div className="w-full flex flex-col gap-8 pb-12">
+      {/* ── Welcome & Search Section ── */}
+      <section className="flex flex-col gap-4">
+        <span className="tag bg-butter text-xs self-start">Welcome back</span>
+        <h1 className="font-display font-bold text-3xl sm:text-5xl text-ink leading-tight">
+          Welcome, {displayName}!
+        </h1>
+        <form action="/explore" method="GET" className="relative w-full">
+          <input
+            name="q"
+            className="in"
+            type="search"
+            placeholder="Search flowers, bunnies, bags..."
+            aria-label="Search projects"
+          />
+        </form>
+        <div className="flex gap-2.5 flex-wrap">
+          {[
+            ['Flowers', 'bg-pink', 'garment'],
+            ['Keychains', 'bg-butter', 'accessory'],
+            ['Bags', 'bg-lilac', 'accessory'],
+            ['Amigurumi', 'bg-sage', 'amigurumi'],
+            ['Home decor', 'bg-butter', 'home'],
+          ].map(([label, bg, cat]) => (
+            <Link
+              key={label}
+              href={`/explore?category=${cat}`}
+              className={`tb text-xs ${bg}`}
+            >
+              {label}
+            </Link>
+          ))}
+        </div>
+      </section>
+
+      {/* ── Continue where you left off Card ── */}
+      <section className="c bg-lilac p-6 sm:p-7 grid grid-cols-1 md:grid-cols-[180px_1fr] gap-6 items-center">
+        <div className="c h-[130px] bg-card overflow-hidden flex items-center justify-center relative">
+          <svg viewBox="0 0 120 120" width="100" height="100" aria-hidden="true">
+            <g stroke="#2A2528" strokeWidth="3" fill="#FFFDF6">
+              {[0, 45, 90, 135, 180, 225, 270, 315].map((a) => (
+                <ellipse key={a} cx="60" cy="26" rx="12" ry="20" transform={`rotate(${a} 60 60)`} />
+              ))}
+              <circle cx="60" cy="60" r="13" fill="#FBE9A0" />
+            </g>
+          </svg>
+        </div>
+        <div className="flex flex-col gap-2.5">
+          <span className="tag bg-card text-xs self-start">
+            Continue where you left off
+          </span>
+          <h2 className="font-display font-bold text-2xl sm:text-3xl text-ink">
+            Beginner practice square
+          </h2>
+          <p className="text-sm font-medium text-ink/80">
+            Step 1 of 5 · Video, Written & Guided modes
+          </p>
+          <div className="pl w-full max-w-md">
+            <b style={{ width: '40%' }} />
+          </div>
+          <div className="pt-2">
+            <Link
+              href="/projects/beginner-practice-square"
+              className="bt bg-sage text-sm inline-flex self-start"
+            >
+              Resume project →
+            </Link>
+          </div>
+        </div>
+      </section>
+
+      {/* ── Suggested for you ── */}
+      <SuggestedProjects
+        allProjects={catalogueResult.projects}
+        preferences={preferences}
+        experienceLevel={profile?.experience_level}
+        savedProjectIds={savedProjectIds}
+      />
+
+      {/* ── Your Learning Preferences Card ── */}
+      <section className="c bg-card p-6 sm:p-8 flex flex-col gap-6">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <h2 className="font-display font-bold text-2xl text-ink">
+            Your learning preferences
+          </h2>
           <Link
-            href="/"
-            className="inline-flex items-center focus:outline-none focus-visible:ring-2 focus-visible:ring-ink rounded-lg"
-            aria-label="loop Home"
+            href="/onboarding?edit=true"
+            className="tb text-xs self-start sm:self-auto bg-card"
           >
-            <Logo size="md" />
+            Edit preferences
           </Link>
         </div>
 
-        <nav aria-label="Dashboard navigation" className="flex items-center gap-3 sm:gap-5">
-          <Link
-            href="/my-projects"
-            className="text-sm font-semibold text-ink/75 hover:text-ink transition-colors px-2 py-1"
-          >
-            My projects
-          </Link>
-          <Link
-            href="/explore"
-            className="text-sm font-semibold text-ink/75 hover:text-ink transition-colors px-2 py-1"
-          >
-            Explore
-          </Link>
-
-          {/* Round avatar with first letter of display name */}
-          <div
-            className="w-9 h-9 rounded-full bg-blush-light text-ink border border-ink/10 flex items-center justify-center font-bold text-sm select-none shadow-xs"
-            aria-label={`User avatar for ${displayName}`}
-            title={displayName}
-          >
-            {avatarInitial}
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <div className="c bg-sage p-4 flex flex-col gap-1">
+            <p className="font-display font-bold text-xs uppercase text-ink/70">
+              Skill level
+            </p>
+            <p className="font-display font-bold text-lg text-ink">
+              {experienceLabel}
+            </p>
           </div>
 
-          {/* Logout Form: outline pill button */}
-          <form action="/auth/signout" method="POST" className="inline-flex">
-            <PillButton
-              variant="outline"
-              size="sm"
-              type="submit"
-            >
-              Log out
-            </PillButton>
-          </form>
-        </nav>
-      </header>
-
-      {/* ── Main Dashboard Content ──────────────────────────────────────────── */}
-      <main id="main-content" className="flex-1 max-w-6xl w-full mx-auto px-6 py-10 sm:py-14">
-        {/* Butter Welcome Banner */}
-        <section
-          aria-labelledby="welcome-heading"
-          className="w-full bg-butter rounded-[28px] p-8 sm:p-10 mb-10 shadow-[0_4px_24px_rgba(46,42,54,0.06)] border border-ink/5"
-        >
-          <p className="text-xs font-bold uppercase tracking-wider text-ink/70 mb-2">
-            MY WORKSPACE
-          </p>
-          <h1
-            id="welcome-heading"
-            className="font-display font-bold text-3xl sm:text-4xl lg:text-5xl text-ink tracking-tight mb-2"
-          >
-            Welcome, {displayName}!
-          </h1>
-          <p className="font-body text-ink/80 text-sm sm:text-base">
-            Your learning profile is saved. Pick up where you left off.
-          </p>
-        </section>
-
-        {/* Suggested for You with Personalised chip */}
-        <SuggestedProjects
-          allProjects={catalogueResult.projects}
-          preferences={preferences}
-          experienceLevel={profile?.experience_level}
-          savedProjectIds={savedProjectIds}
-        />
-
-        {/* Your Learning Preferences Card */}
-        <section
-          aria-labelledby="preferences-heading"
-          className="bg-white rounded-[28px] p-6 sm:p-8 shadow-[0_4px_24px_rgba(46,42,54,0.06)] border border-ink/5 mb-8"
-        >
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
-            <h2
-              id="preferences-heading"
-              className="font-display font-bold text-xl sm:text-2xl text-ink"
-            >
-              Your learning preferences
-            </h2>
-
-            <Link
-              href="/onboarding?edit=true"
-              className="inline-flex items-center justify-center px-5 py-2 rounded-full text-xs font-semibold border border-ink/30 text-ink hover:bg-black/5 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-ink self-start sm:self-auto cursor-pointer"
-            >
-              Edit preferences
-            </Link>
+          <div className="c bg-butter p-4 flex flex-col gap-1">
+            <p className="font-display font-bold text-xs uppercase text-ink/70">
+              Learning style
+            </p>
+            <p className="font-display font-bold text-lg text-ink">
+              {learningModeLabel}
+            </p>
           </div>
 
-          <dl className="grid grid-cols-1 md:grid-cols-3 gap-4">
-            {/* Tile 1: Skill Level */}
-            <div className="bg-sage-light rounded-[20px] p-5">
-              <dt className="text-xs font-bold uppercase tracking-wider text-sage-dark mb-1.5">
-                SKILL LEVEL
-              </dt>
-              <dd className="font-body font-bold text-base sm:text-lg text-ink">
-                {experienceLabel}
-              </dd>
-            </div>
+          <div className="c bg-lilac p-4 flex flex-col gap-1">
+            <p className="font-display font-bold text-xs uppercase text-ink/70">
+              Interested in
+            </p>
+            <p className="font-display font-bold text-base text-ink line-clamp-2">
+              {interestsLabel}
+            </p>
+          </div>
+        </div>
+      </section>
 
-            {/* Tile 2: Learning Style */}
-            <div className="bg-blush-light rounded-[20px] p-5">
-              <dt className="text-xs font-bold uppercase tracking-wider text-ink/60 mb-1.5">
-                LEARNING STYLE
-              </dt>
-              <dd className="font-body font-bold text-base sm:text-lg text-ink">
-                {learningModeLabel}
-              </dd>
-            </div>
+      {/* ── Account Details Card ── */}
+      <section className="c bg-card p-6 sm:p-8 flex flex-col gap-6">
+        <h2 className="font-display font-bold text-2xl text-ink">
+          Account details
+        </h2>
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <div className="c bg-card p-4 flex flex-col gap-1">
+            <p className="font-display font-bold text-xs uppercase text-ink/70">
+              Display name
+            </p>
+            <p className="font-display font-bold text-lg text-ink">
+              {displayName}
+            </p>
+          </div>
 
-            {/* Tile 3: Interested in Making */}
-            <div className="bg-lilac-light rounded-[20px] p-5">
-              <dt className="text-xs font-bold uppercase tracking-wider text-ink/60 mb-1.5">
-                INTERESTED IN MAKING
-              </dt>
-              <dd className="font-body font-bold text-base sm:text-lg text-ink">
-                {interestsLabel}
-              </dd>
-            </div>
-          </dl>
-        </section>
+          <div className="c bg-card p-4 flex flex-col gap-1">
+            <p className="font-display font-bold text-xs uppercase text-ink/70">
+              Member since
+            </p>
+            <p className="font-display font-bold text-lg text-ink">
+              {memberSince || 'Recently joined'}
+            </p>
+          </div>
 
-        {/* Account Details Card */}
-        <section
-          aria-labelledby="account-details-heading"
-          className="bg-white rounded-[28px] p-6 sm:p-8 shadow-[0_4px_24px_rgba(46,42,54,0.06)] border border-ink/5 mb-10"
-        >
-          <h2
-            id="account-details-heading"
-            className="font-display font-bold text-xl sm:text-2xl text-ink mb-6"
-          >
-            Account details
-          </h2>
-
-          <dl className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-            {/* Display Name Tile */}
-            <div className="bg-cream/60 rounded-[20px] p-5 border border-ink/5">
-              <dt className="text-xs font-bold uppercase tracking-wider text-ink/60 mb-1.5">
-                DISPLAY NAME
-              </dt>
-              <dd className="font-body font-bold text-base text-ink">
-                {displayName}
-              </dd>
-            </div>
-
-            {/* Member Since Tile */}
-            <div className="bg-cream/60 rounded-[20px] p-5 border border-ink/5">
-              <dt className="text-xs font-bold uppercase tracking-wider text-ink/60 mb-1.5">
-                MEMBER SINCE
-              </dt>
-              <dd className="font-body font-bold text-base text-ink">
-                {memberSince || 'November 2026'}
-              </dd>
-            </div>
-
-            {/* Status Tile */}
-            <div className="bg-cream/60 rounded-[20px] p-5 border border-ink/5">
-              <dt className="text-xs font-bold uppercase tracking-wider text-ink/60 mb-1.5">
-                STATUS
-              </dt>
-              <dd className="font-body font-bold text-base text-ink">
-                {profile?.onboarding_completed ? 'Onboarding completed' : 'In progress'}
-              </dd>
-            </div>
-          </dl>
-        </section>
-      </main>
-
-      {/* ── Footer ───────────────────────────────────────────────────── */}
-      <footer className="w-full px-6 py-8 border-t border-ink/5 text-center text-xs text-ink/60 font-body bg-cream">
-        <p>
-          loop Project Catalogue &bull; Starter previews. Step-by-step video and written lessons are in development.
-        </p>
-      </footer>
+          <div className="c bg-sage p-4 flex flex-col gap-1">
+            <p className="font-display font-bold text-xs uppercase text-ink/70">
+              Account status
+            </p>
+            <p className="font-display font-bold text-lg text-ink">
+              Active Member
+            </p>
+          </div>
+        </div>
+      </section>
     </div>
   );
 }
