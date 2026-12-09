@@ -1,14 +1,28 @@
 import { Suspense } from 'react';
 import type { Metadata } from 'next';
-import { spaceGrotesk, dmSans } from '@/fonts';
+import { spaceGrotesk, dmSans, lora } from '@/fonts';
 import AppShell from '@/components/layout/AppShell';
 import OfflineBanner from '@/components/ui/OfflineBanner';
+import FloatingCoach from '@/components/coach/FloatingCoach';
 import './globals.css';
 
 export const metadata: Metadata = {
-  title: 'LOOP — Crochet that finally makes sense',
+  title: 'Knots — Crochet that finally makes sense',
   description:
-    'LOOP is a crochet learning platform with connected learning modes: embedded video, written patterns, guided steps, and an AI tutor.',
+    'Knots is a crochet learning and project management platform with connected video tutorials, written patterns, progress tracking, and an AI crochet tutor.',
+  openGraph: {
+    title: 'Knots — Crochet that finally makes sense',
+    description:
+      'One workspace where the tutorial video, written pattern, progress tracking, and AI tutor all know which stitch you are on.',
+    siteName: 'Knots',
+    type: 'website',
+  },
+  twitter: {
+    card: 'summary_large_image',
+    title: 'Knots — Crochet that finally makes sense',
+    description:
+      'Discover crochet projects, follow synchronized video & written patterns, manage your stash, and ask the AI tutor.',
+  },
 };
 
 export default function RootLayout({
@@ -19,7 +33,7 @@ export default function RootLayout({
   return (
     <html
       lang="en"
-      className={`h-full ${spaceGrotesk.variable} ${dmSans.variable}`}
+      className={`h-full ${spaceGrotesk.variable} ${dmSans.variable} ${lora.variable}`}
     >
       <body className="min-h-full flex flex-col font-body bg-cream text-ink">
         <Suspense fallback={null}>
@@ -27,6 +41,9 @@ export default function RootLayout({
         </Suspense>
         <Suspense fallback={children}>
           <AppShell>{children}</AppShell>
+        </Suspense>
+        <Suspense fallback={null}>
+          <FloatingCoach />
         </Suspense>
       </body>
     </html>

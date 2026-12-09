@@ -1,7 +1,7 @@
 import type {
   TutorialReviewStatus,
   PatternSourceType,
-} from '@/lib/supabase/types';
+} from '@/lib/firebase/types';
 
 export interface MaterialItem {
   category: string;

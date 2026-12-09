@@ -158,7 +158,7 @@ export default function WrittenInstructions({
 
         {(patternSourceTitle || patternSourceAuthor) && (
           <p className="text-xs text-ink/60 pt-2 border-t-3 border-dashed border-ink/20">
-            Pattern source: {patternSourceTitle || 'LOOP Original'}
+            Pattern source: {patternSourceTitle || 'Knots Original'}
             {patternSourceAuthor ? ` by ${patternSourceAuthor}` : ''}
           </p>
         )}

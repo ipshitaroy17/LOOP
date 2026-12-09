@@ -1,6 +1,11 @@
 'use server';
 
-import { createClient } from '@/lib/supabase/server';
+import { getFirestore } from 'firebase-admin/firestore';
+import { getOptionalFirebaseAdminApp } from '@/lib/firebase/admin';
+import {
+  getCurrentFirebaseUser,
+  getOrCreateFirebaseUserProfile,
+} from '@/lib/firebase/session';
 import {
   ONBOARDING_QUESTIONS,
   getQuestionByStep,
@@ -10,7 +15,7 @@ import type {
   OnboardingPreferences,
   StoredAnswer,
 } from '@/lib/onboarding/types';
-import type { ExperienceLevel, Json } from '@/lib/supabase/types';
+import type { ExperienceLevel } from '@/lib/firebase/types';
 
 export interface SaveStepResult {
   success: boolean;
@@ -98,13 +103,10 @@ export async function saveOnboardingStepAction(params: {
   skipped?: boolean;
 }): Promise<SaveStepResult> {
   try {
-    const supabase = await createClient();
-    const {
-      data: { user },
-      error: userError,
-    } = await supabase.auth.getUser();
+    const user = await getCurrentFirebaseUser();
+    const adminApp = getOptionalFirebaseAdminApp();
 
-    if (!user || userError) {
+    if (!user || !adminApp) {
       return { success: false, error: 'You must be signed in to save preferences.' };
     }
 
@@ -116,18 +118,16 @@ export async function saveOnboardingStepAction(params: {
     const question = getQuestionByStep(step)!;
     const { stored, experienceLevel } = validateAndFormatAnswer(step, answer, skipped);
 
-    // Fetch existing preferences
-    const { data: profile, error: profileError } = await supabase
-      .from('profiles')
-      .select('onboarding_preferences')
-      .eq('id', user.id)
-      .maybeSingle();
+    const profile = await getOrCreateFirebaseUserProfile(user.uid, {
+      displayName: typeof user.name === 'string' ? user.name : null,
+      email: user.email ?? null,
+    });
 
-    if (profileError) {
+    if (!profile) {
       return { success: false, error: 'Failed to access user profile.' };
     }
 
-    const existingPrefs = (profile?.onboarding_preferences as unknown as OnboardingPreferences) || {
+    const existingPrefs = profile.onboarding_preferences || {
       version: 1,
       current_step: 1,
       answers: {},
@@ -149,24 +149,20 @@ export async function saveOnboardingStepAction(params: {
     };
 
     const updatePayload: {
-      onboarding_preferences: Json;
+      onboarding_preferences: OnboardingPreferences;
       experience_level?: ExperienceLevel;
+      updated_at: string;
     } = {
-      onboarding_preferences: updatedPreferences as unknown as Json,
+      onboarding_preferences: updatedPreferences,
+      updated_at: new Date().toISOString(),
     };
 
     if (experienceLevel) {
       updatePayload.experience_level = experienceLevel;
     }
 
-    const { error: updateError } = await supabase
-      .from('profiles')
-      .update(updatePayload)
-      .eq('id', user.id);
-
-    if (updateError) {
-      return { success: false, error: 'Failed to save answer to your profile. Please retry.' };
-    }
+    const db = getFirestore(adminApp);
+    await db.collection('users').doc(user.uid).set(updatePayload, { merge: true });
 
     return { success: true, nextStep };
   } catch (err: unknown) {
@@ -183,13 +179,10 @@ export async function completeOnboardingAction(params: {
   isEditMode?: boolean;
 }): Promise<CompleteOnboardingResult> {
   try {
-    const supabase = await createClient();
-    const {
-      data: { user },
-      error: userError,
-    } = await supabase.auth.getUser();
+    const user = await getCurrentFirebaseUser();
+    const adminApp = getOptionalFirebaseAdminApp();
 
-    if (!user || userError) {
+    if (!user || !adminApp) {
       return { success: false, error: 'You must be signed in to complete onboarding.' };
     }
 
@@ -215,19 +208,16 @@ export async function completeOnboardingAction(params: {
       updated_at: new Date().toISOString(),
     };
 
-    // Save final preferences and complete onboarding in one database update
-    const { error: updateError } = await supabase
-      .from('profiles')
-      .update({
+    const db = getFirestore(adminApp);
+    await db.collection('users').doc(user.uid).set(
+      {
         experience_level: expOption.dbValue,
-        onboarding_preferences: finalPreferences as unknown as Json,
+        onboarding_preferences: finalPreferences,
         onboarding_completed: true,
-      })
-      .eq('id', user.id);
-
-    if (updateError) {
-      return { success: false, error: 'Failed to complete onboarding. Please try again.' };
-    }
+        updated_at: new Date().toISOString(),
+      },
+      { merge: true }
+    );
 
     return { success: true };
   } catch (err: unknown) {

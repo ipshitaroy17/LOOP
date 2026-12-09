@@ -1,7 +1,8 @@
-import { createOptionalClient } from '@/lib/supabase/server';
+import { getFirestore } from 'firebase-admin/firestore';
+import { getOptionalFirebaseAdminApp } from '@/lib/firebase/admin';
+import { getCurrentFirebaseUser } from '@/lib/firebase/session';
 import type { Project } from './types';
-import type { ProjectStatus } from '@/lib/supabase/types';
-import { mapRowToProject } from './queries';
+import type { ProjectDifficulty, ProjectStatus } from '@/lib/firebase/types';
 
 export interface SavedProjectItem {
   userProjectId: string;
@@ -10,34 +11,59 @@ export interface SavedProjectItem {
   project: Project;
 }
 
+function mapSummaryToProject(
+  projectId: string,
+  data: Record<string, unknown>
+): Project {
+  return {
+    id: projectId,
+    slug: typeof data.slug === 'string' ? data.slug : projectId,
+    title: typeof data.title === 'string' ? data.title : 'Untitled Project',
+    description: typeof data.description === 'string' ? data.description : null,
+    category: typeof data.category === 'string' ? data.category : 'accessories',
+    difficulty: (data.difficulty as ProjectDifficulty) || 'beginner',
+    thumbnail_url: typeof data.thumbnail_url === 'string' ? data.thumbnail_url : null,
+    estimated_duration:
+      typeof data.estimated_duration === 'string' ? data.estimated_duration : null,
+    estimated_minutes:
+      typeof data.estimated_minutes === 'number' ? data.estimated_minutes : null,
+    materials: Array.isArray(data.materials) ? (data.materials as string[]) : [],
+    skills: Array.isArray(data.skills) ? (data.skills as string[]) : [],
+    published: data.published !== false,
+    created_at:
+      typeof data.created_at === 'string' ? data.created_at : new Date().toISOString(),
+    updated_at:
+      typeof data.updated_at === 'string' ? data.updated_at : new Date().toISOString(),
+  };
+}
+
 /**
  * Returns a Set of project IDs saved (or active) by the current authenticated user.
- * Returns an empty Set if the user is unauthenticated or client is unconfigured.
  */
 export async function getUserSavedProjectIds(): Promise<Set<string>> {
-  const supabase = await createOptionalClient();
-  if (!supabase) return new Set();
+  const adminApp = getOptionalFirebaseAdminApp();
+  if (!adminApp) return new Set();
 
   try {
-    const {
-      data: { user },
-    } = await supabase.auth.getUser();
-
+    const user = await getCurrentFirebaseUser();
     if (!user) return new Set();
 
-    const { data, error } = await supabase
-      .from('user_projects')
-      .select('project_id')
-      .eq('user_id', user.id);
+    const db = getFirestore(adminApp);
+    const snapshot = await db
+      .collection('user_projects')
+      .where('user_id', '==', user.uid)
+      .get();
 
-    if (error || !data) {
-      console.error('[getUserSavedProjectIds] Error querying user_projects:', error?.message);
-      return new Set();
+    const ids = new Set<string>();
+    for (const doc of snapshot.docs) {
+      const projectId = doc.data()?.project_id;
+      if (typeof projectId === 'string') {
+        ids.add(projectId);
+      }
     }
-
-    return new Set(data.map((row) => row.project_id));
+    return ids;
   } catch (err) {
-    console.error('[getUserSavedProjectIds] Unexpected error:', err);
+    console.error('[getUserSavedProjectIds] Firestore error:', err);
     return new Set();
   }
 }
@@ -46,43 +72,36 @@ export async function getUserSavedProjectIds(): Promise<Set<string>> {
  * Checks whether a specific project is saved by the current authenticated user.
  */
 export async function isProjectSavedByUser(projectId: string): Promise<boolean> {
-  const supabase = await createOptionalClient();
-  if (!supabase || !projectId) return false;
+  const adminApp = getOptionalFirebaseAdminApp();
+  if (!adminApp || !projectId) return false;
 
   try {
-    const {
-      data: { user },
-    } = await supabase.auth.getUser();
-
+    const user = await getCurrentFirebaseUser();
     if (!user) return false;
 
-    const { data, error } = await supabase
-      .from('user_projects')
-      .select('id')
-      .eq('user_id', user.id)
-      .eq('project_id', projectId)
-      .maybeSingle();
+    const db = getFirestore(adminApp);
+    const docSnap = await db
+      .collection('user_projects')
+      .doc(`${user.uid}__${projectId}`)
+      .get();
 
-    if (error || !data) return false;
-    return true;
+    return docSnap.exists;
   } catch (err) {
-    console.error('[isProjectSavedByUser] Unexpected error:', err);
+    console.error('[isProjectSavedByUser] Firestore error:', err);
     return false;
   }
 }
 
 /**
- * Retrieves all saved projects for the current authenticated user,
- * joined with full catalogue details from public.projects.
- *
- * Only returns projects that are published in the catalogue.
+ * Retrieves all saved projects for the current authenticated user from Cloud Firestore,
+ * using denormalized project_summary or fetching the referenced projects document.
  */
 export async function getUserSavedProjects(): Promise<{
   savedProjects: SavedProjectItem[];
   error: string | null;
 }> {
-  const supabase = await createOptionalClient();
-  if (!supabase) {
+  const adminApp = getOptionalFirebaseAdminApp();
+  if (!adminApp) {
     return {
       savedProjects: [],
       error: 'Database connection is not configured.',
@@ -90,78 +109,61 @@ export async function getUserSavedProjects(): Promise<{
   }
 
   try {
-    const {
-      data: { user },
-      error: userError,
-    } = await supabase.auth.getUser();
-
-    if (!user || userError) {
+    const user = await getCurrentFirebaseUser();
+    if (!user) {
       return {
         savedProjects: [],
-        error: 'Authentication required to view saved projects.',
+        error: 'You must be signed in to view saved projects.',
       };
     }
 
-    // Query user_projects for the current user
-    const { data: userProjectsData, error: userProjectsError } = await supabase
-      .from('user_projects')
-      .select('id, project_id, status, created_at')
-      .eq('user_id', user.id)
-      .order('created_at', { ascending: false });
+    const db = getFirestore(adminApp);
+    const snapshot = await db
+      .collection('user_projects')
+      .where('user_id', '==', user.uid)
+      .get();
 
-    if (userProjectsError) {
-      console.error('[getUserSavedProjects] Query error:', userProjectsError.message);
-      return {
-        savedProjects: [],
-        error: 'Unable to retrieve your saved projects. Please try again.',
-      };
-    }
+    const items = await Promise.all(
+      snapshot.docs.map(async (doc) => {
+        const data = doc.data();
+        const projectId = String(data.project_id || '');
+        if (!projectId) return null;
 
-    if (!userProjectsData || userProjectsData.length === 0) {
-      return { savedProjects: [], error: null };
-    }
+        let projectData: Record<string, unknown> | null =
+          data.project_summary && typeof data.project_summary === 'object'
+            ? (data.project_summary as Record<string, unknown>)
+            : null;
 
-    // Fetch the published catalogue projects corresponding to these project IDs
-    const projectIds = userProjectsData.map((up) => up.project_id);
-    const { data: projectsData, error: projectsError } = await supabase
-      .from('projects')
-      .select('*')
-      .in('id', projectIds)
-      .eq('published', true);
+        if (!projectData) {
+          const projectDoc = await db.collection('projects').doc(projectId).get();
+          if (!projectDoc.exists) return null;
+          projectData = projectDoc.data() as Record<string, unknown>;
+        }
 
-    if (projectsError) {
-      console.error('[getUserSavedProjects] Projects query error:', projectsError.message);
-      return {
-        savedProjects: [],
-        error: 'Unable to load project details for saved projects.',
-      };
-    }
+        if (projectData.published === false) return null;
 
-    const projectsMap = new Map<string, Project>();
-    (projectsData || []).forEach((row) => {
-      projectsMap.set(row.id, mapRowToProject(row));
-    });
+        return {
+          userProjectId: doc.id,
+          status: (data.status as ProjectStatus) || 'saved',
+          savedAt:
+            typeof data.created_at === 'string'
+              ? data.created_at
+              : new Date().toISOString(),
+          project: mapSummaryToProject(projectId, projectData),
+        } satisfies SavedProjectItem;
+      })
+    );
 
-    const savedProjects: SavedProjectItem[] = [];
-    for (const up of userProjectsData) {
-      const project = projectsMap.get(up.project_id);
-      if (project) {
-        savedProjects.push({
-          userProjectId: up.id,
-          status: up.status,
-          savedAt: up.created_at,
-          project,
-        });
-      }
-    }
+    const savedProjects = items
+      .filter((item): item is SavedProjectItem => item !== null)
+      .sort((a, b) => b.savedAt.localeCompare(a.savedAt));
 
     return { savedProjects, error: null };
   } catch (err) {
-    console.error('[getUserSavedProjects] Unexpected error:', err);
+    console.error('[getUserSavedProjects] Firestore error:', err);
     return {
       savedProjects: [],
-      error: 'A network error occurred while retrieving your saved projects.',
+      error: 'Unable to load your saved projects.',
     };
   }
 }
-

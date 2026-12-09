@@ -3,6 +3,7 @@
 import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
+import Logo from '@/components/Logo';
 
 export default function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
@@ -71,31 +72,10 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
         {/* Logo */}
         <Link
           href="/dashboard"
-          className="logo flex items-center gap-2 p-2 mb-2 font-display font-bold text-2xl text-ink"
+          aria-label="Knots dashboard"
+          className="logo flex items-center p-2 mb-2"
         >
-          <svg
-            className="shrink-0"
-            width="34"
-            height="34"
-            viewBox="0 0 38 38"
-            aria-hidden="true"
-          >
-            <circle
-              cx="19"
-              cy="19"
-              r="15"
-              fill="#D9CCF2"
-              stroke="#2A2528"
-              strokeWidth="3"
-            />
-            <path
-              d="M8 15c8-6 14 6 22-1M8 23c8-6 14 6 22-1"
-              fill="none"
-              stroke="#2A2528"
-              strokeWidth="2.5"
-            />
-          </svg>
-          LOOP
+          <Logo size="sm" />
         </Link>
 
         {/* ── Section: LEARN ── */}
@@ -237,6 +217,17 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
             </svg>
           </i>
           Profile
+        </Link>
+        <Link
+          href="/inbox"
+          className={`nav-link ${isCurrent('/inbox') ? 'on' : ''}`}
+        >
+          <i className="dd bg-pink">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="#2A2528" strokeWidth="2.6" strokeLinecap="square">
+              <path d="M4 6h16v12H4zM4 7l8 6 8-6" />
+            </svg>
+          </i>
+          Inbox
         </Link>
         <Link
           href="/settings"

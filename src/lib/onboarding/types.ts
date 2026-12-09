@@ -1,4 +1,4 @@
-import type { ExperienceLevel } from '@/lib/supabase/types';
+import type { ExperienceLevel } from '@/lib/firebase/types';
 
 export type QuestionId =
   | 'experience_level'

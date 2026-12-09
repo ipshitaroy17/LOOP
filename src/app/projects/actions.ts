@@ -1,7 +1,9 @@
 'use server';
 
 import { revalidatePath } from 'next/cache';
-import { createClient } from '@/lib/supabase/server';
+import { getFirestore } from 'firebase-admin/firestore';
+import { getOptionalFirebaseAdminApp } from '@/lib/firebase/admin';
+import { getCurrentFirebaseUser } from '@/lib/firebase/session';
 
 export interface ToggleSaveResult {
   success: boolean;
@@ -11,17 +13,11 @@ export interface ToggleSaveResult {
 }
 
 /**
- * Toggles a project's saved status for the currently authenticated user.
+ * Toggles a project's saved status for the currently authenticated Firebase user
+ * using Cloud Firestore (`user_projects/{uid}__{projectId}`).
  *
- * Safety & Data Integrity Rules:
- * 1. Requires verified server-side authentication; returns requiresAuth if unauthenticated.
- * 2. When saving:
- *    - If no record exists, inserts with status = 'saved'.
- *    - If a record already exists with status 'in_progress' or 'completed', does NOT overwrite it with 'saved'.
- * 3. When removing a save:
- *    - Only deletes the user_projects record if status = 'saved'.
- *    - Refuses to delete if status is 'in_progress' or 'completed' to safeguard active learning progress.
- * 4. Revalidates affected pages so the UI updates consistently across /explore, /my-projects, and /dashboard.
+ * Preserves active learning progress: refuses to overwrite or delete
+ * records with status 'in_progress' or 'completed'.
  */
 export async function toggleSaveProjectAction(
   projectId: string,
@@ -31,15 +27,8 @@ export async function toggleSaveProjectAction(
     return { success: false, error: 'Project ID is required.' };
   }
 
-  const supabase = await createClient();
-
-  // 1. Verify authenticated user identity
-  const {
-    data: { user },
-    error: userError,
-  } = await supabase.auth.getUser();
-
-  if (!user || userError) {
+  const user = await getCurrentFirebaseUser();
+  if (!user) {
     return {
       success: false,
       requiresAuth: true,
@@ -47,32 +36,27 @@ export async function toggleSaveProjectAction(
     };
   }
 
-  try {
-    // 2. Check for an existing relationship in public.user_projects
-    const { data: existing, error: fetchError } = await supabase
-      .from('user_projects')
-      .select('id, status')
-      .eq('user_id', user.id)
-      .eq('project_id', projectId)
-      .maybeSingle();
+  const adminApp = getOptionalFirebaseAdminApp();
+  if (!adminApp) {
+    return {
+      success: false,
+      error: 'Database service is unavailable.',
+    };
+  }
 
-    if (fetchError) {
-      console.error('[toggleSaveProjectAction] Query error:', fetchError.message);
-      return {
-        success: false,
-        error: 'Unable to check saved status. Please try again.',
-      };
-    }
+  try {
+    const db = getFirestore(adminApp);
+    const docId = `${user.uid}__${projectId}`;
+    const docRef = db.collection('user_projects').doc(docId);
+    const existingSnap = await docRef.get();
 
     if (currentlySaved) {
-      // User wants to UN-SAVE / REMOVE
-      if (!existing) {
-        // Already not saved
+      if (!existingSnap.exists) {
         return { success: true, isSaved: false };
       }
 
-      // Safeguard: Never delete progress records (in_progress or completed)
-      if (existing.status !== 'saved') {
+      const existingStatus = existingSnap.data()?.status;
+      if (existingStatus !== 'saved') {
         return {
           success: false,
           isSaved: true,
@@ -81,51 +65,45 @@ export async function toggleSaveProjectAction(
         };
       }
 
-      // Delete the saved record
-      const { error: deleteError } = await supabase
-        .from('user_projects')
-        .delete()
-        .eq('id', existing.id)
-        .eq('user_id', user.id)
-        .eq('status', 'saved');
-
-      if (deleteError) {
-        console.error('[toggleSaveProjectAction] Delete error:', deleteError.message);
-        return {
-          success: false,
-          isSaved: true,
-          error: 'Could not remove project. Please try again.',
-        };
-      }
+      await docRef.delete();
 
       revalidatePath('/my-projects');
       revalidatePath('/explore');
       revalidatePath('/dashboard');
       return { success: true, isSaved: false };
     } else {
-      // User wants to SAVE
-      if (existing) {
-        // Record already exists; do not overwrite in_progress or completed with saved
+      if (existingSnap.exists) {
         return { success: true, isSaved: true };
       }
 
-      // Insert new saved relationship
-      const { error: insertError } = await supabase
-        .from('user_projects')
-        .insert({
-          user_id: user.id,
-          project_id: projectId,
-          status: 'saved',
-        });
+      const projectSnap = await db.collection('projects').doc(projectId).get();
+      const projectData = projectSnap.exists ? projectSnap.data() : null;
+      const now = new Date().toISOString();
 
-      if (insertError) {
-        console.error('[toggleSaveProjectAction] Insert error:', insertError.message);
-        return {
-          success: false,
-          isSaved: false,
-          error: 'Could not save project. Please try again.',
-        };
-      }
+      await docRef.set({
+        user_id: user.uid,
+        project_id: projectId,
+        status: 'saved',
+        created_at: now,
+        updated_at: now,
+        ...(projectData
+          ? {
+              project_summary: {
+                slug: projectData.slug ?? projectId,
+                title: projectData.title ?? 'Untitled Project',
+                description: projectData.description ?? null,
+                category: projectData.category ?? 'accessories',
+                difficulty: projectData.difficulty ?? 'beginner',
+                thumbnail_url: projectData.thumbnail_url ?? null,
+                estimated_duration: projectData.estimated_duration ?? null,
+                estimated_minutes: projectData.estimated_minutes ?? null,
+                materials: Array.isArray(projectData.materials) ? projectData.materials : [],
+                skills: Array.isArray(projectData.skills) ? projectData.skills : [],
+                published: projectData.published !== false,
+              },
+            }
+          : {}),
+      });
 
       revalidatePath('/my-projects');
       revalidatePath('/explore');
@@ -133,7 +111,7 @@ export async function toggleSaveProjectAction(
       return { success: true, isSaved: true };
     }
   } catch (err) {
-    console.error('[toggleSaveProjectAction] Unexpected error:', err);
+    console.error('[toggleSaveProjectAction] Firestore error:', err);
     return {
       success: false,
       error: 'A network error occurred while updating your saved projects.',
@@ -147,4 +125,3 @@ export async function toggleSaveProjectAction(
 export async function removeSavedProjectAction(projectId: string): Promise<ToggleSaveResult> {
   return await toggleSaveProjectAction(projectId, true);
 }
-

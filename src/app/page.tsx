@@ -33,7 +33,7 @@ export default async function Home() {
 
   let projects: Project[] = [];
   try {
-    const res = await getPublishedProjects({}, 12);
+    const res = await getPublishedProjects({}, 30);
     projects = res.projects || [];
   } catch {
     projects = [];
@@ -42,36 +42,27 @@ export default async function Home() {
   const navBar = (
     <nav
       aria-label="Primary Navigation"
-      className="c sticky top-3 z-20 mt-4 bg-card px-5 py-3 flex items-center justify-between gap-4"
+      className="knots-nav c bg-card px-5 py-1.5 flex items-center justify-between gap-3.5"
     >
-      <Link href="/" aria-label="LOOP Home" className="inline-flex items-center">
+      <Link href="/" aria-label="Knots home" className="logo inline-flex items-center shrink-0">
         <Logo size="md" />
       </Link>
 
-      <div className="flex items-center gap-5">
-        <a
-          href="#modes"
-          className="hidden md:inline font-bold text-ink hover:underline"
-        >
+      <div className="lk flex items-center gap-5 font-bold">
+        <a href="#sweep" className="hidden md:inline hover:underline">
           Modes
         </a>
-        <a
-          href="#make"
-          className="hidden md:inline font-bold text-ink hover:underline"
-        >
-          Make this
-        </a>
-        <a
-          href="#how"
-          className="hidden md:inline font-bold text-ink hover:underline"
-        >
+        <a href="#method" className="hidden md:inline hover:underline">
           How
         </a>
-        <Link
-          href="/explore"
-          className="hidden sm:inline font-bold text-ink hover:underline"
-        >
-          Explore
+        <a href="#srch" className="hidden md:inline hover:underline">
+          Search
+        </a>
+        <a href="#ringw" className="hidden md:inline hover:underline">
+          App
+        </a>
+        <Link href="/explore" className="hidden sm:inline hover:underline">
+          Discover
         </Link>
 
         <Suspense fallback={<AuthNavFallback />}>

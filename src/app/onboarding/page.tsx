@@ -1,4 +1,7 @@
-import { createClient } from '@/lib/supabase/server';
+import {
+  getCurrentFirebaseUser,
+  getOrCreateFirebaseUserProfile,
+} from '@/lib/firebase/session';
 import { redirect } from 'next/navigation';
 import { connection } from 'next/server';
 import Link from 'next/link';
@@ -14,30 +17,22 @@ interface OnboardingPageProps {
 
 export default async function OnboardingPage({ searchParams }: OnboardingPageProps) {
   await connection();
-  const supabase = await createClient();
+  const user = await getCurrentFirebaseUser();
 
-  // Validate server-side authentication
-  const {
-    data: { user },
-    error: userError,
-  } = await supabase.auth.getUser();
-
-  if (!user || userError) {
+  if (!user) {
     redirect('/login?redirect=/onboarding');
   }
 
   const resolvedParams = await searchParams;
   const isEditMode = resolvedParams.edit === 'true';
 
-  // Fetch the user's profile under their authenticated RLS policy
-  const { data: profile, error: profileError } = await supabase
-    .from('profiles')
-    .select('display_name, experience_level, onboarding_preferences, onboarding_completed')
-    .eq('id', user.id)
-    .maybeSingle();
+  const profile = await getOrCreateFirebaseUserProfile(user.uid, {
+    displayName: typeof user.name === 'string' ? user.name : null,
+    email: user.email ?? null,
+  });
 
-  // If profile fetch fails or row is missing
-  if (profileError || !profile) {
+  // If profile fetch fails
+  if (!profile) {
     return (
       <main
         className="min-h-screen flex items-center justify-center px-4 py-12"

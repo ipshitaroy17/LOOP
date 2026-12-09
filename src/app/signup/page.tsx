@@ -4,7 +4,10 @@ import { useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import Logo from '@/components/Logo';
-import { signUpAction, type AuthActionResult } from '@/app/auth/actions';
+import {
+  signUpWithFirebaseEmail,
+  signInWithFirebaseGoogle,
+} from '@/lib/firebase/auth-client';
 
 export default function SignUpPage() {
   const router = useRouter();
@@ -16,9 +19,9 @@ export default function SignUpPage() {
   const [showPassword, setShowPassword] = useState(false);
 
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [isGoogleSubmitting, setIsGoogleSubmitting] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
-  const [confirmationEmail, setConfirmationEmail] = useState<string | null>(null);
 
   const validateClient = () => {
     const errors: Record<string, string> = {};
@@ -60,23 +63,19 @@ export default function SignUpPage() {
     setIsSubmitting(true);
 
     try {
-      const formData = new FormData(e.currentTarget);
-      const result: AuthActionResult = await signUpAction(formData);
+      const result = await signUpWithFirebaseEmail({
+        displayName: displayName.trim(),
+        email: email.trim().toLowerCase(),
+        password,
+      });
 
       if (!result.success) {
-        if (result.fieldErrors) setFieldErrors(result.fieldErrors);
         if (result.error) setFormError(result.error);
         setIsSubmitting(false);
         return;
       }
 
-      if (result.confirmationRequired && result.email) {
-        setConfirmationEmail(result.email);
-        setIsSubmitting(false);
-        return;
-      }
-
-      router.push('/onboarding');
+      router.push(result.redirectTo || '/onboarding');
       router.refresh();
     } catch {
       setFormError('Unable to connect to registration service. Please try again.');
@@ -85,26 +84,28 @@ export default function SignUpPage() {
     }
   };
 
-  if (confirmationEmail) {
-    return (
-      <div className="min-h-screen py-12 px-4 flex flex-col items-center justify-center">
-        <div className="w-full max-w-[460px] c bg-card p-8 flex flex-col items-center text-center gap-4">
-          <span className="tag bg-butter text-xs">Verify your email</span>
-          <h1 className="font-display font-bold text-3xl text-ink">
-            Check your inbox
-          </h1>
-          <p className="text-base text-ink/80 leading-relaxed">
-            We sent a verification link to{' '}
-            <strong className="text-ink">{confirmationEmail}</strong>.
-            Please click the link to confirm your account and start your loops.
-          </p>
-          <Link href="/login" className="bt bg-sage text-sm mt-2">
-            Return to Log in
-          </Link>
-        </div>
-      </div>
-    );
-  }
+  const handleGoogleSignIn = async () => {
+    setFormError(null);
+    setFieldErrors({});
+    setIsGoogleSubmitting(true);
+
+    try {
+      const result = await signInWithFirebaseGoogle();
+
+      if (!result.success) {
+        if (result.error) setFormError(result.error);
+        setIsGoogleSubmitting(false);
+        return;
+      }
+
+      router.push(result.redirectTo || '/onboarding');
+      router.refresh();
+    } catch {
+      setFormError('Google sign-in failed. Please try again.');
+    } finally {
+      setIsGoogleSubmitting(false);
+    }
+  };
 
   return (
     <div className="min-h-screen py-12 px-4 flex flex-col items-center justify-center relative">
@@ -145,22 +146,21 @@ export default function SignUpPage() {
             </Link>
           </div>
 
-          <h1 className="font-display font-bold text-3xl text-ink mt-1">
-            Join LOOP
+          <h1 className="dsp text-3xl text-ink mt-1">
+            Join Knots
           </h1>
 
-          {/* Google Button (Disabled, Coming soon) */}
+          {/* Google Sign-In Button */}
           <button
             type="button"
-            disabled
-            className="bt bg-card opacity-70 cursor-not-allowed flex items-center justify-center gap-2 text-sm"
-            title="Google sign-in is coming soon"
+            onClick={handleGoogleSignIn}
+            disabled={isSubmitting || isGoogleSubmitting}
+            className="bt bg-card flex items-center justify-center gap-2 text-sm cursor-pointer disabled:opacity-60"
           >
             <span className="w-7 h-7 rounded-full border-3 border-ink bg-pink inline-flex items-center justify-center font-bold text-xs shrink-0">
               G
             </span>
-            Continue with Google
-            <span className="tag text-[10px] bg-lilac px-2 py-0 ml-1">Coming soon</span>
+            {isGoogleSubmitting ? 'Connecting to Google...' : 'Continue with Google'}
           </button>
 
           <p className="font-display font-bold text-center text-xs text-ink/60 my-0.5">

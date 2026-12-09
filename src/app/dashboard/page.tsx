@@ -1,4 +1,7 @@
-import { createClient } from '@/lib/supabase/server';
+import {
+  getCurrentFirebaseUser,
+  getOrCreateFirebaseUserProfile,
+} from '@/lib/firebase/session';
 import { redirect } from 'next/navigation';
 import { connection } from 'next/server';
 import Link from 'next/link';
@@ -11,22 +14,16 @@ export const instant = false;
 
 export default async function DashboardPage() {
   await connection();
-  const supabase = await createClient();
+  const user = await getCurrentFirebaseUser();
 
-  const {
-    data: { user },
-    error: userError,
-  } = await supabase.auth.getUser();
-
-  if (!user || userError) {
+  if (!user) {
     redirect('/login?redirect=/dashboard');
   }
 
-  const { data: profile } = await supabase
-    .from('profiles')
-    .select('*')
-    .eq('id', user.id)
-    .maybeSingle();
+  const profile = await getOrCreateFirebaseUserProfile(user.uid, {
+    displayName: typeof user.name === 'string' ? user.name : null,
+    email: user.email ?? null,
+  });
 
   if (profile && !profile.onboarding_completed) {
     redirect('/onboarding');
@@ -34,13 +31,12 @@ export default async function DashboardPage() {
 
   const displayName =
     profile?.display_name ||
-    user.user_metadata?.display_name ||
-    user.user_metadata?.full_name ||
+    (typeof user.name === 'string' ? user.name : null) ||
     user.email?.split('@')[0] ||
     'Crochet Learner';
 
-  const memberSince = user.created_at
-    ? new Date(user.created_at).toLocaleDateString('en-US', {
+  const memberSince = user.auth_time
+    ? new Date(user.auth_time * 1000).toLocaleDateString('en-US', {
         month: 'long',
         year: 'numeric',
       })
@@ -91,7 +87,7 @@ export default async function DashboardPage() {
       {/* ── Welcome & Search Section ── */}
       <section className="flex flex-col gap-4">
         <span className="tag bg-butter text-xs self-start">Welcome back</span>
-        <h1 className="font-display font-bold text-3xl sm:text-5xl text-ink leading-tight">
+        <h1 className="dsp text-3xl sm:text-5xl text-ink leading-tight">
           Welcome, {displayName}!
         </h1>
         <form action="/explore" method="GET" className="relative w-full">

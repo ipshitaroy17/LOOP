@@ -1,17 +1,11 @@
 import Link from 'next/link';
 import { connection } from 'next/server';
-import { createOptionalClient } from '@/lib/supabase/server';
+import { getCurrentFirebaseUser } from '@/lib/firebase/session';
 import PillButton from '@/components/ui/PillButton';
 
 export default async function AuthNav() {
   await connection();
-  const supabase = await createOptionalClient();
-  let user = null;
-
-  if (supabase) {
-    const { data } = await supabase.auth.getUser();
-    user = data.user;
-  }
+  const user = await getCurrentFirebaseUser();
 
   if (user) {
     return (

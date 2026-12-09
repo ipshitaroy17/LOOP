@@ -1,4 +1,4 @@
-import { Space_Grotesk, DM_Sans } from 'next/font/google';
+import { Space_Grotesk, DM_Sans, Lora } from 'next/font/google';
 
 export const spaceGrotesk = Space_Grotesk({
   subsets: ['latin'],
@@ -11,6 +11,13 @@ export const dmSans = DM_Sans({
   subsets: ['latin'],
   weight: ['400', '500', '700'],
   variable: '--font-dm-sans',
+  display: 'swap',
+});
+
+export const lora = Lora({
+  subsets: ['latin'],
+  weight: ['700'],
+  variable: '--font-lora',
   display: 'swap',
 });
 

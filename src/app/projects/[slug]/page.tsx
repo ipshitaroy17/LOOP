@@ -2,7 +2,7 @@ import { notFound } from 'next/navigation';
 import Link from 'next/link';
 import Image from 'next/image';
 import { connection } from 'next/server';
-import { getProjectBySlug } from '@/lib/catalogue/queries';
+import { getMakeProposalBySlug, getProjectBySlug } from '@/lib/catalogue/queries';
 import { getCategoryLabel, getDifficultyLabel } from '@/lib/catalogue/categories';
 import { isProjectSavedByUser } from '@/lib/catalogue/saved-projects';
 import { getVerifiedTutorialsByProjectId } from '@/lib/tutorials/queries';
@@ -37,6 +37,9 @@ export default async function ProjectDetailPage({ params, searchParams }: Projec
 
   const isSaved = await isProjectSavedByUser(project.id);
   const tutorials = await getVerifiedTutorialsByProjectId(project.id);
+  const makeProposal = slug.startsWith('make-')
+    ? await getMakeProposalBySlug(slug)
+    : null;
 
   const thumbnailSrc =
     project.thumbnail_url || '/illustrations/projects/project-placeholder.svg';
@@ -107,8 +110,56 @@ export default async function ProjectDetailPage({ params, searchParams }: Projec
             </div>
           </div>
 
-          {/* Tutorials Section */}
-          {tutorials.length > 0 ? (
+          {/* Tutorials or Generated Make Pattern Section */}
+          {makeProposal?.project ? (
+            <div className="c bg-lilac p-6 flex flex-col gap-4">
+              <div className="flex items-center justify-between flex-wrap gap-2">
+                <span className="tag bg-butter text-xs">
+                  AI-Generated Pattern · {makeProposal.project.stitchesAndTechniques.terminology} Terms
+                </span>
+                <Link
+                  href={`/coach?proposalId=${encodeURIComponent(makeProposal.id)}`}
+                  className="bt bg-sage text-xs px-4 py-1.5 min-h-[36px]"
+                >
+                  Ask AI Coach →
+                </Link>
+              </div>
+              <h2 className="font-display font-bold text-2xl text-ink">
+                Step-by-Step Pattern
+              </h2>
+              {makeProposal.project.pattern.preparation.length > 0 && (
+                <div>
+                  <h3 className="font-display font-bold text-sm mb-1">Preparation</h3>
+                  <ul className="list-disc pl-5 text-sm flex flex-col gap-1">
+                    {makeProposal.project.pattern.preparation.map((item, idx) => (
+                      <li key={idx}>{item}</li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+              <ol className="flex flex-col gap-2">
+                {makeProposal.project.pattern.roundsOrRows.map((step) => (
+                  <li key={step.stepNumber} className="c bg-card p-3 shadow-[3px_3px_0_#2A2528] text-sm">
+                    <div className="flex justify-between gap-2 font-bold mb-0.5">
+                      <span>{step.label}</span>
+                      <span className="tag bg-butter text-xs px-2 py-0">{step.stitchCount}</span>
+                    </div>
+                    <p>{step.instruction}</p>
+                  </li>
+                ))}
+              </ol>
+              {makeProposal.project.pattern.finishing.length > 0 && (
+                <div>
+                  <h3 className="font-display font-bold text-sm mb-1">Assembly &amp; Finishing</h3>
+                  <ul className="list-disc pl-5 text-sm flex flex-col gap-1">
+                    {[...makeProposal.project.pattern.assembly, ...makeProposal.project.pattern.finishing].map((item, idx) => (
+                      <li key={idx}>{item}</li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+            </div>
+          ) : tutorials.length > 0 ? (
             <div className="flex flex-col gap-4">
               <h2 className="font-display font-bold text-2xl text-ink">
                 Available Tutorials ({tutorials.length})
@@ -215,7 +266,7 @@ export default async function ProjectDetailPage({ params, searchParams }: Projec
             </Link>
           </div>
 
-          <WorkspaceCounters />
+          <WorkspaceCounters projectId={project.id} />
         </div>
       </div>
     </div>

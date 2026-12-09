@@ -4,18 +4,29 @@ import { Suspense, useState } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import Logo from '@/components/Logo';
-import { signInAction, type AuthActionResult } from '@/app/auth/actions';
+import {
+  signInWithFirebaseEmail,
+  signInWithFirebaseGoogle,
+} from '@/lib/firebase/auth-client';
 
 function LoginForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const urlError = searchParams.get('error');
-  const redirectTarget = searchParams.get('redirect');
+  const rawRedirect = searchParams.get('redirect');
+  const redirectTarget =
+    rawRedirect &&
+    rawRedirect.startsWith('/') &&
+    !rawRedirect.startsWith('//') &&
+    !rawRedirect.startsWith('/\\')
+      ? rawRedirect
+      : null;
 
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [isGoogleSubmitting, setIsGoogleSubmitting] = useState(false);
   const [formError, setFormError] = useState<string | null>(urlError);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
 
@@ -45,24 +56,49 @@ function LoginForm() {
     setIsSubmitting(true);
 
     try {
-      const formData = new FormData(e.currentTarget);
-      if (redirectTarget) formData.set('redirect', redirectTarget);
-
-      const result: AuthActionResult = await signInAction(formData);
+      const result = await signInWithFirebaseEmail({
+        email: email.trim().toLowerCase(),
+        password,
+        redirect: redirectTarget,
+      });
 
       if (!result.success) {
-        if (result.fieldErrors) setFieldErrors(result.fieldErrors);
         if (result.error) setFormError(result.error);
         setIsSubmitting(false);
         return;
       }
 
-      router.push(redirectTarget || '/dashboard');
+      router.push(result.redirectTo || redirectTarget || '/dashboard');
       router.refresh();
     } catch {
       setFormError('Unable to connect to the login service. Please try again.');
     } finally {
       setIsSubmitting(false);
+    }
+  };
+
+  const handleGoogleSignIn = async () => {
+    setFormError(null);
+    setFieldErrors({});
+    setIsGoogleSubmitting(true);
+
+    try {
+      const result = await signInWithFirebaseGoogle({
+        redirect: redirectTarget,
+      });
+
+      if (!result.success) {
+        if (result.error) setFormError(result.error);
+        setIsGoogleSubmitting(false);
+        return;
+      }
+
+      router.push(result.redirectTo || redirectTarget || '/dashboard');
+      router.refresh();
+    } catch {
+      setFormError('Google sign-in failed. Please try again.');
+    } finally {
+      setIsGoogleSubmitting(false);
     }
   };
 
@@ -109,18 +145,17 @@ function LoginForm() {
             Welcome back
           </h1>
 
-          {/* Google Button (Disabled, Coming soon) */}
+          {/* Google Sign-In Button */}
           <button
             type="button"
-            disabled
-            className="bt bg-card opacity-70 cursor-not-allowed flex items-center justify-center gap-2 text-sm"
-            title="Google sign-in is coming soon"
+            onClick={handleGoogleSignIn}
+            disabled={isSubmitting || isGoogleSubmitting}
+            className="bt bg-card flex items-center justify-center gap-2 text-sm cursor-pointer disabled:opacity-60"
           >
             <span className="w-7 h-7 rounded-full border-3 border-ink bg-pink inline-flex items-center justify-center font-bold text-xs shrink-0">
               G
             </span>
-            Continue with Google
-            <span className="tag text-[10px] bg-lilac px-2 py-0 ml-1">Coming soon</span>
+            {isGoogleSubmitting ? 'Connecting to Google...' : 'Continue with Google'}
           </button>
 
           <p className="font-display font-bold text-center text-xs text-ink/60 my-0.5">

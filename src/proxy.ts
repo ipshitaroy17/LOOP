@@ -1,12 +1,12 @@
 import { type NextRequest } from 'next/server';
-import { updateSession } from '@/lib/supabase/proxy';
+import { updateFirebaseSession } from '@/lib/firebase/proxy';
 
 /**
  * Next.js 16 Proxy convention (renamed from middleware in v16).
- * Handles cookie-based session refreshment and server-level routing guards.
+ * Handles Firebase HTTP-only session cookie validation and server-level routing guards.
  */
 export async function proxy(request: NextRequest) {
-  return await updateSession(request);
+  return await updateFirebaseSession(request);
 }
 
 export const config = {
@@ -21,4 +21,3 @@ export const config = {
     '/((?!_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)',
   ],
 };
-

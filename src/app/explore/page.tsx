@@ -56,7 +56,7 @@ export default async function ExplorePage({ searchParams }: ExplorePageProps) {
       {/* ── Page Header ── */}
       <div className="mb-6">
         <span className="tag bg-butter text-xs mb-2">Search and filter</span>
-        <h1 className="font-display font-bold text-3xl sm:text-5xl text-ink leading-tight mt-1">
+        <h1 className="dsp text-3xl sm:text-5xl text-ink leading-tight mt-1">
           Discover projects
         </h1>
       </div>

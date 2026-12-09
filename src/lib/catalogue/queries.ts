@@ -1,43 +1,39 @@
-import { createOptionalClient } from '@/lib/supabase/server';
+import { getFirestore } from 'firebase-admin/firestore';
+import { getOptionalFirebaseAdminApp } from '@/lib/firebase/admin';
+import { getCurrentFirebaseUser } from '@/lib/firebase/session';
 import type { Project, CatalogueFilters, CatalogueQueryResult } from './types';
-import type { Database } from '@/lib/supabase/types';
+import type { ProjectDifficulty } from '@/lib/firebase/types';
+import type { MakeProposalRecord } from '@/lib/make/types';
 import { sanitizeSearchQuery } from './sanitize';
 
 export { sanitizeSearchQuery };
 
-type ProjectRow = Database['public']['Tables']['projects']['Row'];
-
-/**
- * Normalizes a raw Supabase database row into a strictly typed Project domain model.
- * Provides resilient fallbacks for newly added columns if migrations are pending.
- */
-export function mapRowToProject(row: ProjectRow): Project {
+function mapDocToProject(id: string, data: Record<string, unknown>): Project {
   return {
-    id: row.id,
-    slug: row.slug,
-    title: row.title,
-    description: row.description,
-    category: row.category,
-    difficulty: row.difficulty,
-    thumbnail_url: row.thumbnail_url,
-    estimated_duration: row.estimated_duration,
-    estimated_minutes: row.estimated_minutes ?? null,
-    materials: Array.isArray(row.materials) ? row.materials : [],
-    skills: Array.isArray(row.skills) ? row.skills : [],
-    published: row.published,
-    created_at: row.created_at,
-    updated_at: row.updated_at,
+    id,
+    slug: typeof data.slug === 'string' ? data.slug : id,
+    title: typeof data.title === 'string' ? data.title : '',
+    description: typeof data.description === 'string' ? data.description : null,
+    category: typeof data.category === 'string' ? data.category : 'accessories',
+    difficulty: (data.difficulty as ProjectDifficulty) || 'beginner',
+    thumbnail_url: typeof data.thumbnail_url === 'string' ? data.thumbnail_url : null,
+    estimated_duration:
+      typeof data.estimated_duration === 'string' ? data.estimated_duration : null,
+    estimated_minutes:
+      typeof data.estimated_minutes === 'number' ? data.estimated_minutes : null,
+    materials: Array.isArray(data.materials) ? (data.materials as string[]) : [],
+    skills: Array.isArray(data.skills) ? (data.skills as string[]) : [],
+    published: Boolean(data.published),
+    created_at:
+      typeof data.created_at === 'string' ? data.created_at : new Date().toISOString(),
+    updated_at:
+      typeof data.updated_at === 'string' ? data.updated_at : new Date().toISOString(),
   };
 }
 
 /**
- * Fetches published catalogue projects matching optional search, category, and difficulty filters.
- *
- * Requirements:
- * - Only queries published = true.
- * - Deterministic ordering (title ascending).
- * - Safe punctuation handling.
- * - Graceful error handling (returns error string, never replaces with fake array).
+ * Fetches published catalogue projects from Cloud Firestore matching optional
+ * search, category, and difficulty filters.
  */
 export async function getPublishedProjects(
   filters: CatalogueFilters = {},
@@ -45,86 +41,61 @@ export async function getPublishedProjects(
 ): Promise<CatalogueQueryResult> {
   const page = Math.max(1, filters.page ?? 1);
   const pageSize = Math.max(1, filters.pageSize ?? limit ?? 12);
-  const from = (page - 1) * pageSize;
-  const to = from + pageSize - 1;
 
-  const supabase = await createOptionalClient();
-
-  if (!supabase) {
+  const adminApp = getOptionalFirebaseAdminApp();
+  if (!adminApp) {
     return {
       projects: [],
       totalCount: 0,
       page,
       pageSize,
       totalPages: 1,
-      error: 'Supabase client is not configured. Please check your environment variables.',
+      error: 'Firebase Admin SDK is not configured. Please check your environment variables.',
     };
   }
 
   try {
-    const buildQuery = (includeSkillsSearch: boolean) => {
-      let q = supabase
-        .from('projects')
-        .select('*', { count: 'exact' })
-        .eq('published', true);
+    const db = getFirestore(adminApp);
+    const snapshot = await db
+      .collection('projects')
+      .where('published', '==', true)
+      .get();
 
-      if (filters.category && filters.category !== 'all') {
-        q = q.eq('category', filters.category);
-      }
+    let projects = snapshot.docs.map((doc) =>
+      mapDocToProject(doc.id, doc.data() as Record<string, unknown>)
+    );
 
-      if (filters.difficulty && filters.difficulty !== 'all') {
-        q = q.eq(
-          'difficulty',
-          filters.difficulty as Database['public']['Tables']['projects']['Row']['difficulty']
-        );
-      }
-
-      const cleanSearch = sanitizeSearchQuery(filters.search);
-      if (cleanSearch) {
-        if (includeSkillsSearch) {
-          q = q.or(
-            `title.ilike.%${cleanSearch}%,description.ilike.%${cleanSearch}%,skills_text.ilike.%${cleanSearch}%`
-          );
-        } else {
-          q = q.or(`title.ilike.%${cleanSearch}%,description.ilike.%${cleanSearch}%`);
-        }
-      }
-
-      // Deterministic pagination ordering: primary title ASC, secondary id ASC
-      return q
-        .order('title', { ascending: true })
-        .order('id', { ascending: true })
-        .range(from, to);
-    };
-
-    let { data, count, error } = await buildQuery(true);
-
-    // Resilient fallback if skills_text column is not yet present on remote DB
-    if (error && error.message?.includes('skills_text')) {
-      const fallbackResult = await buildQuery(false);
-      data = fallbackResult.data;
-      count = fallbackResult.count;
-      error = fallbackResult.error;
+    if (filters.category && filters.category !== 'all') {
+      projects = projects.filter((p) => p.category === filters.category);
     }
 
-    if (error) {
-      console.error('[getPublishedProjects] Supabase error:', error.message);
-      return {
-        projects: [],
-        totalCount: 0,
-        page,
-        pageSize,
-        totalPages: 1,
-        error: 'Unable to retrieve projects from the catalogue. Please try again.',
-      };
+    if (filters.difficulty && filters.difficulty !== 'all') {
+      projects = projects.filter((p) => p.difficulty === filters.difficulty);
     }
 
-    const projects: Project[] = (data || []).map(mapRowToProject);
-    const totalCount = count ?? projects.length;
+    const cleanSearch = sanitizeSearchQuery(filters.search).toLowerCase();
+    if (cleanSearch) {
+      projects = projects.filter((p) => {
+        const titleMatch = p.title.toLowerCase().includes(cleanSearch);
+        const descMatch = (p.description ?? '').toLowerCase().includes(cleanSearch);
+        const skillsMatch = p.skills.some((s) => s.toLowerCase().includes(cleanSearch));
+        return titleMatch || descMatch || skillsMatch;
+      });
+    }
+
+    // Deterministic secondary ordering by id
+    projects.sort((a, b) => {
+      const titleCmp = a.title.localeCompare(b.title);
+      return titleCmp !== 0 ? titleCmp : a.id.localeCompare(b.id);
+    });
+
+    const totalCount = projects.length;
     const totalPages = Math.max(1, Math.ceil(totalCount / pageSize));
+    const start = (page - 1) * pageSize;
+    const paged = projects.slice(start, start + pageSize);
 
     return {
-      projects,
+      projects: paged,
       totalCount,
       page,
       pageSize,
@@ -132,41 +103,104 @@ export async function getPublishedProjects(
       error: null,
     };
   } catch (err) {
-    console.error('[getPublishedProjects] Unexpected error:', err);
+    console.error('[getPublishedProjects] Firestore error:', err);
     return {
       projects: [],
       totalCount: 0,
       page,
       pageSize,
       totalPages: 1,
-      error: 'A network error occurred while connecting to the catalogue.',
+      error: 'Unable to load projects from the catalogue right now.',
     };
   }
 }
 
 /**
- * Fetches a single published project by its unique URL slug.
- * Returns null if the project does not exist or is unpublished (draft).
+ * Fetches a private user-generated Make This proposal by slug (`make-<id>`).
+ * Strictly enforces owner-only access via the authenticated Firebase session.
  */
-export async function getProjectBySlug(slug: string): Promise<Project | null> {
-  const supabase = await createOptionalClient();
-  if (!supabase || !slug) return null;
+export async function getMakeProposalBySlug(
+  slug: string
+): Promise<MakeProposalRecord | null> {
+  if (!slug.startsWith('make-')) return null;
+  const proposalId = slug.slice('make-'.length);
+  if (!proposalId) return null;
+
+  const adminApp = getOptionalFirebaseAdminApp();
+  const user = await getCurrentFirebaseUser();
+  if (!adminApp || !user) return null;
 
   try {
-    const { data, error } = await supabase
-      .from('projects')
-      .select('*')
-      .eq('slug', slug)
-      .eq('published', true)
-      .maybeSingle();
+    const db = getFirestore(adminApp);
+    const snap = await db.collection('make_proposals').doc(proposalId).get();
+    if (!snap.exists) return null;
+    const record = snap.data() as MakeProposalRecord;
+    if (record.user_id !== user.uid || !record.project) return null;
+    return record;
+  } catch {
+    return null;
+  }
+}
 
-    if (error || !data) {
-      return null;
+/**
+ * Fetches a single published project by slug from Cloud Firestore.
+ */
+export async function getProjectBySlug(slug: string): Promise<Project | null> {
+  if (slug.startsWith('make-')) {
+    const record = await getMakeProposalBySlug(slug);
+    if (!record?.project) return null;
+    const p = record.project;
+    return {
+      id: record.slug,
+      slug: record.slug,
+      title: p.overview.name,
+      description: p.overview.description,
+      category: 'custom-make',
+      difficulty: p.overview.difficulty,
+      thumbnail_url:
+        record.image_data_url || '/illustrations/projects/project-placeholder.svg',
+      estimated_duration: p.overview.estimatedTime,
+      estimated_minutes: p.overview.estimatedMinutes,
+      materials: [
+        `${p.materials.yarnWeight} — ${p.materials.yarnType} (${p.materials.estimatedQuantity})`,
+        `Hook: ${p.materials.hookSize}`,
+        ...p.materials.additionalTools,
+      ],
+      skills: p.stitchesAndTechniques.requiredStitches,
+      published: true,
+      created_at: record.created_at,
+      updated_at: record.updated_at,
+    };
+  }
+
+  const adminApp = getOptionalFirebaseAdminApp();
+  if (!adminApp || !slug) return null;
+
+  try {
+    const db = getFirestore(adminApp);
+    const directDoc = await db.collection('projects').doc(slug).get();
+
+    if (directDoc.exists) {
+      const project = mapDocToProject(
+        directDoc.id,
+        directDoc.data() as Record<string, unknown>
+      );
+      return project.published ? project : null;
     }
 
-    return mapRowToProject(data);
+    // Fallback query if document ID differs from slug
+    const querySnap = await db
+      .collection('projects')
+      .where('slug', '==', slug)
+      .where('published', '==', true)
+      .limit(1)
+      .get();
+
+    if (querySnap.empty) return null;
+    const doc = querySnap.docs[0];
+    return mapDocToProject(doc.id, doc.data() as Record<string, unknown>);
   } catch (err) {
-    console.error('[getProjectBySlug] Error fetching slug:', slug, err);
+    console.error('[getProjectBySlug] Firestore error:', err);
     return null;
   }
 }

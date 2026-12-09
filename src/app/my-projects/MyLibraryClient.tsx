@@ -33,7 +33,7 @@ export default function MyLibraryClient({ initialSavedProjects }: MyLibraryClien
     <div className="w-full flex flex-col gap-6">
       <div className="flex flex-col gap-2">
         <span className="tag bg-butter text-xs self-start">My collection</span>
-        <h1 className="font-display font-bold text-3xl sm:text-5xl text-ink leading-tight">
+        <h1 className="dsp text-3xl sm:text-5xl text-ink leading-tight">
           My library
         </h1>
       </div>

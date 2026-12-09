@@ -1,96 +1,121 @@
-import { createClient } from '@/lib/supabase/server';
-import type { Database } from '@/lib/supabase/types';
+import { getFirestore } from 'firebase-admin/firestore';
+import { getOptionalFirebaseAdminApp } from '@/lib/firebase/admin';
+import type { PatternSourceType, TutorialReviewStatus } from '@/lib/firebase/types';
 import type { Tutorial, PatternStep, MaterialItem } from './types';
 
-type TutorialRow = Database['public']['Tables']['tutorials']['Row'];
-type PatternStepRow = Database['public']['Tables']['pattern_steps']['Row'];
+function mapStepDocToDomain(id: string, data: Record<string, unknown>): PatternStep {
+  const timestampVerified = Boolean(data.timestamp_verified);
+  const rawTimestamp =
+    typeof data.video_timestamp_seconds === 'number'
+      ? data.video_timestamp_seconds
+      : null;
 
-function mapStepRowToDomain(row: PatternStepRow): PatternStep {
   return {
-    id: row.id,
-    tutorialId: row.tutorial_id,
-    stepNumber: row.step_number,
-    stepIdentifier: row.step_identifier,
-    title: row.title,
-    instruction: row.instruction,
-    stitchCount: row.stitch_count,
-    abbreviations: row.abbreviations || [],
-    notes: row.notes,
-    videoTimestampSeconds: row.timestamp_verified ? row.video_timestamp_seconds : null,
-    timestampVerified: row.timestamp_verified,
-    createdAt: row.created_at,
-    updatedAt: row.updated_at,
+    id,
+    tutorialId: typeof data.tutorial_id === 'string' ? data.tutorial_id : '',
+    stepNumber: typeof data.step_number === 'number' ? data.step_number : 1,
+    stepIdentifier:
+      typeof data.step_identifier === 'string' ? data.step_identifier : id,
+    title: typeof data.title === 'string' ? data.title : '',
+    instruction: typeof data.instruction === 'string' ? data.instruction : '',
+    stitchCount: typeof data.stitch_count === 'string' ? data.stitch_count : null,
+    abbreviations: Array.isArray(data.abbreviations)
+      ? (data.abbreviations as string[])
+      : [],
+    notes: typeof data.notes === 'string' ? data.notes : null,
+    videoTimestampSeconds: timestampVerified ? rawTimestamp : null,
+    timestampVerified,
+    createdAt:
+      typeof data.created_at === 'string' ? data.created_at : new Date().toISOString(),
+    updatedAt:
+      typeof data.updated_at === 'string' ? data.updated_at : new Date().toISOString(),
   };
 }
 
-function mapTutorialRowToDomain(row: TutorialRow, steps?: PatternStepRow[]): Tutorial {
+function mapTutorialDocToDomain(
+  id: string,
+  data: Record<string, unknown>,
+  steps?: PatternStep[]
+): Tutorial {
   const parsedAbbreviations =
-    typeof row.abbreviations === 'object' && row.abbreviations !== null && !Array.isArray(row.abbreviations)
-      ? (row.abbreviations as Record<string, string>)
+    typeof data.abbreviations === 'object' &&
+    data.abbreviations !== null &&
+    !Array.isArray(data.abbreviations)
+      ? (data.abbreviations as Record<string, string>)
       : {};
 
-  const parsedMaterials = Array.isArray(row.materials_details)
-    ? (row.materials_details as unknown as MaterialItem[])
+  const parsedMaterials = Array.isArray(data.materials_details)
+    ? (data.materials_details as MaterialItem[])
     : [];
 
   return {
-    id: row.id,
-    projectId: row.project_id,
-    tutorialKey: row.tutorial_key || 'main',
-    title: row.title,
-    learningObjective: row.learning_objective,
-    terminology: row.terminology,
+    id,
+    projectId: typeof data.project_id === 'string' ? data.project_id : '',
+    tutorialKey: typeof data.tutorial_key === 'string' ? data.tutorial_key : 'main',
+    title: typeof data.title === 'string' ? data.title : '',
+    learningObjective:
+      typeof data.learning_objective === 'string' ? data.learning_objective : '',
+    terminology: typeof data.terminology === 'string' ? data.terminology : 'US',
     abbreviations: parsedAbbreviations,
     materialsDetails: parsedMaterials,
-    patternSourceType: row.pattern_source_type,
-    patternSourceTitle: row.pattern_source_title,
-    patternSourceAuthor: row.pattern_source_author,
-    patternSourceUrl: row.pattern_source_url,
-    patternLicense: row.pattern_license,
-    patternPermissionNotes: row.pattern_permission_notes,
-    patternTested: row.pattern_tested,
-    patternTestedNotes: row.pattern_tested_notes,
-    videoUrl: row.video_url,
-    videoCreatorName: row.video_creator_name,
-    videoCreatorUrl: row.video_creator_url,
-    videoEmbedAllowed: row.video_embed_allowed,
-    reviewStatus: row.review_status,
-    publishedAt: row.published_at,
-    createdAt: row.created_at,
-    updatedAt: row.updated_at,
-    steps: steps ? steps.map(mapStepRowToDomain) : undefined,
+    patternSourceType:
+      (data.pattern_source_type as PatternSourceType) || 'original_loop',
+    patternSourceTitle:
+      typeof data.pattern_source_title === 'string' ? data.pattern_source_title : null,
+    patternSourceAuthor:
+      typeof data.pattern_source_author === 'string' ? data.pattern_source_author : null,
+    patternSourceUrl:
+      typeof data.pattern_source_url === 'string' ? data.pattern_source_url : null,
+    patternLicense:
+      typeof data.pattern_license === 'string' ? data.pattern_license : null,
+    patternPermissionNotes:
+      typeof data.pattern_permission_notes === 'string'
+        ? data.pattern_permission_notes
+        : null,
+    patternTested: Boolean(data.pattern_tested),
+    patternTestedNotes:
+      typeof data.pattern_tested_notes === 'string' ? data.pattern_tested_notes : null,
+    videoUrl: typeof data.video_url === 'string' ? data.video_url : null,
+    videoCreatorName:
+      typeof data.video_creator_name === 'string' ? data.video_creator_name : null,
+    videoCreatorUrl:
+      typeof data.video_creator_url === 'string' ? data.video_creator_url : null,
+    videoEmbedAllowed: Boolean(data.video_embed_allowed),
+    reviewStatus: (data.review_status as TutorialReviewStatus) || 'draft',
+    publishedAt: typeof data.published_at === 'string' ? data.published_at : null,
+    createdAt:
+      typeof data.created_at === 'string' ? data.created_at : new Date().toISOString(),
+    updatedAt:
+      typeof data.updated_at === 'string' ? data.updated_at : new Date().toISOString(),
+    steps,
   };
 }
 
 /**
- * Fetch all verified and published tutorials for a given project ID.
- *
- * Strict Security & Review Guarantee:
- * Unverified, draft, or in-review tutorials will NOT be returned.
- * Only tutorials with review_status = 'verified_published' are retrieved.
+ * Fetch all verified and published tutorials for a given project ID from Cloud Firestore.
  */
 export async function getVerifiedTutorialsByProjectId(
   projectId: string
 ): Promise<Tutorial[]> {
-  const supabase = await createClient();
+  const adminApp = getOptionalFirebaseAdminApp();
+  if (!adminApp || !projectId) return [];
 
-  const { data: tutorials, error } = await supabase
-    .from('tutorials')
-    .select('*')
-    .eq('project_id', projectId)
-    .eq('review_status', 'verified_published')
-    .order('created_at', { ascending: true });
+  try {
+    const db = getFirestore(adminApp);
+    const snapshot = await db
+      .collection('tutorials')
+      .where('project_id', '==', projectId)
+      .where('review_status', '==', 'verified_published')
+      .orderBy('created_at', 'asc')
+      .get();
 
-  if (error) {
-    console.error(`[tutorials] Error fetching tutorials for project ${projectId}:`, error.message);
+    return snapshot.docs.map((doc) =>
+      mapTutorialDocToDomain(doc.id, doc.data() as Record<string, unknown>)
+    );
+  } catch (err) {
+    console.error(`[tutorials] Error fetching tutorials for project ${projectId}:`, err);
     return [];
   }
-
-  if (!tutorials || tutorials.length === 0) {
-    return [];
-  }
-
-  return tutorials.map((t) => mapTutorialRowToDomain(t));
 }
 
 /**
@@ -99,20 +124,20 @@ export async function getVerifiedTutorialsByProjectId(
 export async function getVerifiedTutorialsByProjectSlug(
   slug: string
 ): Promise<Tutorial[]> {
-  const supabase = await createClient();
+  const adminApp = getOptionalFirebaseAdminApp();
+  if (!adminApp || !slug) return [];
 
-  const { data: project, error } = await supabase
-    .from('projects')
-    .select('id')
-    .eq('slug', slug)
-    .eq('published', true)
-    .maybeSingle();
+  try {
+    const db = getFirestore(adminApp);
+    const projectDoc = await db.collection('projects').doc(slug).get();
+    if (!projectDoc.exists || projectDoc.data()?.published !== true) {
+      return [];
+    }
 
-  if (error || !project) {
+    return getVerifiedTutorialsByProjectId(projectDoc.id);
+  } catch {
     return [];
   }
-
-  return getVerifiedTutorialsByProjectId(project.id);
 }
 
 /**
@@ -123,50 +148,50 @@ export async function getVerifiedTutorial(
   projectSlug: string,
   tutorialKey: string
 ): Promise<Tutorial | null> {
-  const supabase = await createClient();
+  const adminApp = getOptionalFirebaseAdminApp();
+  if (!adminApp || !projectSlug || !tutorialKey) return null;
 
-  // Find project
-  const { data: project, error: projError } = await supabase
-    .from('projects')
-    .select('id')
-    .eq('slug', projectSlug)
-    .eq('published', true)
-    .maybeSingle();
+  try {
+    const db = getFirestore(adminApp);
+    const projectDoc = await db.collection('projects').doc(projectSlug).get();
+    if (!projectDoc.exists || projectDoc.data()?.published !== true) {
+      return null;
+    }
 
-  if (projError || !project) {
+    const tutSnap = await db
+      .collection('tutorials')
+      .where('project_id', '==', projectDoc.id)
+      .where('tutorial_key', '==', tutorialKey)
+      .where('review_status', '==', 'verified_published')
+      .limit(1)
+      .get();
+
+    if (tutSnap.empty) {
+      return null;
+    }
+
+    const tutDoc = tutSnap.docs[0];
+    const stepsSnap = await db
+      .collection('pattern_steps')
+      .where('tutorial_id', '==', tutDoc.id)
+      .orderBy('step_number', 'asc')
+      .get();
+
+    const steps = stepsSnap.docs.map((s) =>
+      mapStepDocToDomain(s.id, s.data() as Record<string, unknown>)
+    );
+
+    return mapTutorialDocToDomain(
+      tutDoc.id,
+      tutDoc.data() as Record<string, unknown>,
+      steps
+    );
+  } catch (err) {
+    console.error('[tutorials] Error fetching verified tutorial:', err);
     return null;
   }
-
-  // Find verified published tutorial with matching tutorial_key
-  const { data: tutorial, error: tutError } = await supabase
-    .from('tutorials')
-    .select('*')
-    .eq('project_id', project.id)
-    .eq('tutorial_key', tutorialKey)
-    .eq('review_status', 'verified_published')
-    .maybeSingle();
-
-  if (tutError || !tutorial) {
-    return null;
-  }
-
-  // Load steps for this tutorial
-  const { data: steps, error: stepsError } = await supabase
-    .from('pattern_steps')
-    .select('*')
-    .eq('tutorial_id', tutorial.id)
-    .order('step_number', { ascending: true });
-
-  if (stepsError) {
-    console.error(`[tutorials] Error fetching steps for tutorial ${tutorial.id}:`, stepsError.message);
-  }
-
-  return mapTutorialRowToDomain(tutorial, steps || []);
 }
 
-/**
- * Fetch the primary verified and published tutorial for a project ID (convenience helper).
- */
 export async function getVerifiedTutorialByProjectId(
   projectId: string
 ): Promise<Tutorial | null> {
@@ -174,13 +199,9 @@ export async function getVerifiedTutorialByProjectId(
   return tutorials.length > 0 ? tutorials[0] : null;
 }
 
-/**
- * Fetch the primary verified and published tutorial by project slug (convenience helper).
- */
 export async function getVerifiedTutorialByProjectSlug(
   slug: string
 ): Promise<Tutorial | null> {
   const tutorials = await getVerifiedTutorialsByProjectSlug(slug);
   return tutorials.length > 0 ? tutorials[0] : null;
 }
-

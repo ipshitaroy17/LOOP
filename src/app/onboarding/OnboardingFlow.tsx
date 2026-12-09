@@ -234,11 +234,11 @@ export default function OnboardingFlow({
           className="c bg-lilac max-w-[700px] w-full p-8 sm:p-12 text-center flex flex-col items-center gap-5 shadow-[9px_9px_0_#2A2528]"
         >
           <span className="tag bg-butter text-xs">All set!</span>
-          <h1 className="font-display font-bold text-4xl sm:text-6xl text-ink leading-tight">
-            Your loop is ready.
+          <h1 className="dsp text-4xl sm:text-6xl text-ink leading-tight">
+            Your workspace is ready.
           </h1>
           <p className="text-base sm:text-lg text-ink/80 max-w-lg">
-            Welcome to LOOP{userDisplayName ? `, ${userDisplayName}` : ''}! We’ve tuned your personalized workspace to your craft preferences:
+            Welcome to Knots{userDisplayName ? `, ${userDisplayName}` : ''}! We’ve tuned your personalized workspace to your craft preferences:
           </p>
 
           <div className="flex gap-2.5 flex-wrap justify-center py-2 max-w-xl">

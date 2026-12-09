@@ -65,7 +65,7 @@ export default function YouTubePlayer({ videoId, title, className = '' }: YouTub
     if (errorCode === 2) {
       return 'Invalid video — the stored URL may be malformed.';
     }
-    return 'The video could not be loaded inside LOOP. It may be unavailable or region-restricted.';
+    return 'The video could not be loaded inside Knots. It may be unavailable or region-restricted.';
   })();
 
   return (
@@ -75,7 +75,7 @@ export default function YouTubePlayer({ videoId, title, className = '' }: YouTub
         <div className="c bg-pink p-6 sm:p-8 flex flex-col gap-3 items-start">
           <span className="tag bg-card text-xs">Video unavailable</span>
           <h3 className="font-display font-bold text-2xl text-ink">
-            This video cannot play inside LOOP
+            This video cannot play inside Knots
           </h3>
           <p className="text-sm sm:text-base text-ink/85">{errorMessage}</p>
           <div className="flex gap-3 flex-wrap pt-2">

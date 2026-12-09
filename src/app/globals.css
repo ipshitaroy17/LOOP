@@ -25,6 +25,7 @@
 
   /* Typography */
   --font-display: var(--font-space-grotesk), sans-serif;
+  --font-editorial: var(--font-lora), serif;
   --font-body:    var(--font-dm-sans), sans-serif;
   --font-sans:    var(--font-dm-sans), system-ui, -apple-system, sans-serif;
   --font-mono:    ui-monospace, "Cascadia Code", "Source Code Pro", Menlo, Consolas, monospace;
@@ -70,6 +71,12 @@ h1, h2, h3, h4, h5, h6, .sg {
   font-family: var(--font-display);
   font-weight: 700;
   letter-spacing: -0.02em;
+}
+
+.dsp {
+  font-family: var(--font-editorial), serif;
+  font-weight: 700;
+  letter-spacing: -0.03em;
 }
 
 /* ─── Neo-Brutalist Utility Classes ──────────────────────────────────────── */
