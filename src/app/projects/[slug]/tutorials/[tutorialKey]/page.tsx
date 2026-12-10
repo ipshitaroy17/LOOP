@@ -5,7 +5,7 @@ import { getProjectBySlug } from '@/lib/catalogue/queries';
 import { getVerifiedTutorial, getVerifiedTutorialsByProjectId } from '@/lib/tutorials/queries';
 import { isProjectSavedByUser } from '@/lib/catalogue/saved-projects';
 import SaveButton from '@/components/catalogue/SaveButton';
-import YouTubePlayer from '@/components/tutorial/YouTubePlayer';
+import ChapterVideo from '@/components/tutorial/ChapterVideo';
 import WrittenInstructions from '@/components/tutorial/WrittenInstructions';
 import GuidedSteps from '@/components/tutorial/GuidedSteps';
 import TutorialViewSwitcher from '@/components/tutorial/TutorialViewSwitcher';
@@ -54,6 +54,12 @@ export default async function TutorialDetailPage({ params, searchParams }: Tutor
     currentTutorial.videoUrl != null && currentTutorial.videoEmbedAllowed === false;
   const steps = currentTutorial.steps || [];
   const hasSteps = steps.length > 0;
+  const videoChapters = steps.flatMap((step) => (
+    step.timestampVerified && step.videoTimestampSeconds !== null
+      && Number.isSafeInteger(step.videoTimestampSeconds) && step.videoTimestampSeconds >= 0
+      ? [{ seconds: step.videoTimestampSeconds, label: step.title }]
+      : []
+  ));
 
   const rawView = typeof resolvedSearchParams.view === 'string' ? resolvedSearchParams.view : '';
   const activeView: 'video' | 'written' | 'guided' =
@@ -175,12 +181,13 @@ export default async function TutorialDetailPage({ params, searchParams }: Tutor
           {activeView === 'video' && (
             <div id="panel-video" role="tabpanel" aria-labelledby="tab-video">
               {hasVideo && videoId ? (
-                <YouTubePlayer videoId={videoId} title={tutorial.title} />
+                <ChapterVideo key={videoId} videoId={videoId} title={tutorial.title} channel={tutorial.videoCreatorName}
+                  chapters={videoChapters} chapterHeading="Jump to a pattern step" />
               ) : hasVideoUrlButNotAllowed ? (
                 <div className="c bg-pink p-6 flex flex-col gap-3 items-start">
                   <span className="tag bg-card text-xs">Embed disabled</span>
                   <h3 className="font-display font-bold text-2xl text-ink">
-                    This video cannot play inside LOOP
+                    This video cannot play inside KNOTS
                   </h3>
                   <p className="text-sm text-ink/85">
                     The creator disabled third-party embedding. Use the written pattern or open it directly on YouTube.

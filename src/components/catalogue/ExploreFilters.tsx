@@ -63,25 +63,30 @@ export default function ExploreFilters({ totalCount }: ExploreFiltersProps) {
 
   const handleSearchSubmit = (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    updateFilters({ q: searchInput });
+    const value = new FormData(e.currentTarget).get('q');
+    updateFilters({ q: typeof value === 'string' ? value : '' });
   };
 
   return (
     <div className="w-full flex flex-col gap-4 mb-8">
       {/* Search Input */}
-      <form onSubmit={handleSearchSubmit} className="w-full">
+      <form action="/explore" method="get" onSubmit={handleSearchSubmit} className="w-full">
+        {currentCategory !== 'all' && <input type="hidden" name="category" value={currentCategory} />}
+        {currentDifficulty !== 'all' && <input type="hidden" name="difficulty" value={currentDifficulty} />}
         <label htmlFor="se" className="sr-only">
-          Search projects
+          Search crochet projects and videos
         </label>
         <div className="relative">
           <input
             id="se"
             type="search"
+            name="q"
             value={searchInput}
             onChange={(e) => setSearchInput(e.target.value)}
-            placeholder="Search flowers, bunnies, bags..."
+            placeholder="Try lily, granny square, or a crochet bag…"
+            maxLength={80}
             className="in pr-24"
-            aria-label="Search projects"
+            aria-label="Search crochet projects and videos"
           />
           <button
             type="submit"
@@ -150,7 +155,7 @@ export default function ExploreFilters({ totalCount }: ExploreFiltersProps) {
       {/* Count & Reset */}
       <div className="flex items-center justify-between pt-2">
         <p className="sg font-display font-bold text-lg text-ink">
-          Showing {totalCount} {totalCount === 1 ? 'project' : 'projects'}
+          {totalCount} KNOTS {totalCount === 1 ? 'project' : 'projects'}
           {isPending && <span className="text-sm font-normal text-ink/60 ml-2">Updating...</span>}
         </p>
 

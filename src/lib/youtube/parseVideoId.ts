@@ -53,19 +53,20 @@ export function parseYouTubeVideoId(url: string | null | undefined): string | nu
 /**
  * Builds a safe embed URL from a validated video ID.
  * - autoplay=0 : never autoplay
- * - rel=0      : suppress unrelated recommendations at end of video
- * - modestbranding=1 : reduce YouTube logo size
+ * - rel=0      : show related videos from the same channel
  * - origin     : set when running in browser (reduces CORS noise)
  */
-export function buildEmbedUrl(videoId: string, origin?: string): string {
+export function buildEmbedUrl(videoId: string, origin?: string, startSeconds?: number): string {
   const params = new URLSearchParams({
     autoplay: '0',
     rel: '0',
-    modestbranding: '1',
     // enablejsapi allows YouTube to emit postMessage events (onError, onReady)
     // which YouTubePlayer.tsx uses for playback error detection.
     enablejsapi: '1',
   });
+  if (startSeconds !== undefined && Number.isSafeInteger(startSeconds) && startSeconds > 0) {
+    params.set('start', String(startSeconds));
+  }
   if (origin) {
     params.set('origin', origin);
   }
@@ -75,6 +76,10 @@ export function buildEmbedUrl(videoId: string, origin?: string): string {
 /**
  * Returns a canonical YouTube watch URL for "Open on YouTube" links.
  */
-export function buildWatchUrl(videoId: string): string {
-  return `https://www.youtube.com/watch?v=${videoId}`;
+export function buildWatchUrl(videoId: string, startSeconds?: number): string {
+  const params = new URLSearchParams({ v: videoId });
+  if (startSeconds !== undefined && Number.isSafeInteger(startSeconds) && startSeconds > 0) {
+    params.set('t', String(startSeconds));
+  }
+  return `https://www.youtube.com/watch?${params.toString()}`;
 }

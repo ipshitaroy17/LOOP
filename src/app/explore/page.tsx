@@ -1,6 +1,7 @@
 import { connection } from 'next/server';
 import ExploreFilters from '@/components/catalogue/ExploreFilters';
 import ProjectGrid from '@/components/catalogue/ProjectGrid';
+import VideoDiscovery from '@/components/tutorial/VideoDiscovery';
 import Pagination from '@/components/catalogue/Pagination';
 import { getPublishedProjects } from '@/lib/catalogue/queries';
 import { sanitizeCategoryFilter, sanitizeDifficultyFilter } from '@/lib/catalogue/categories';
@@ -64,7 +65,10 @@ export default async function ExplorePage({ searchParams }: ExplorePageProps) {
       {/* ── Filter Controls ── */}
       <ExploreFilters totalCount={queryResult.totalCount} />
 
+      <VideoDiscovery key={rawSearch?.trim() ?? ''} query={rawSearch ?? ''} />
+
       {/* ── Project Grid ── */}
+      <h2 className="dsp mb-4 text-2xl text-ink">KNOTS projects</h2>
       <ProjectGrid
         projects={queryResult.projects}
         hasActiveFilters={hasActiveFilters}

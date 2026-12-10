@@ -100,3 +100,15 @@ Day 1 establishes the **project foundation** only:
 - Fonts: system font stack (`system-ui`, platform defaults). Web fonts
   were not tested; system fonts were chosen for reliability in this
   environment. See `docs/decisions.md` for the rationale.
+
+### YouTube video discovery
+
+Open **Discover** at `/explore`, search for **lily**, and select a video to watch it on the same page. Creator timestamps are shown where available; selecting one reloads the player at that point without forcing autoplay. The KNOTS project catalogue and its filters are separate from YouTube results.
+
+The included starter collection works without an API key. To enable broader searches:
+
+1. Enable [YouTube Data API v3](https://console.cloud.google.com/apis/library/youtube.googleapis.com) on your Google Cloud project and create a key restricted to that API.
+2. Set `YOUTUBE_DATA_API_KEY` in local `.env.local` or your hosting provider’s server environment. Keep it out of Git and do not prefix it with `NEXT_PUBLIC_`. Restart or redeploy.
+3. Search for a term outside the starter collection and use **Load more videos** to check live results. Compare a result to its original YouTube page if the player says embedding is blocked.
+
+Live search asks for embeddable videos and caches repeated requests for an hour per instance. A small per-instance burst cap and the starter fallback protect the experience if YouTube is unavailable. This is not a shared quota across multiple instances; for public scale, enforce a shared quota or rate limit at the hosting edge. YouTube retains its player controls and branding. Newly discovered videos are not automatically published as KNOTS patterns. Existing KNOTS lessons show only verified step timestamps. Run the video tests with `node --test tests/video-discovery.test.mjs` on Node 24.

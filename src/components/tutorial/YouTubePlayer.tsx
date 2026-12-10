@@ -7,18 +7,19 @@ interface YouTubePlayerProps {
   videoId: string;
   title: string;
   className?: string;
+  startSeconds?: number;
 }
 
 type PlayerState = 'loading' | 'ready' | 'error';
 
-export default function YouTubePlayer({ videoId, title, className = '' }: YouTubePlayerProps) {
-  const watchUrl = buildWatchUrl(videoId);
+export default function YouTubePlayer({ videoId, title, className = '', startSeconds }: YouTubePlayerProps) {
+  const watchUrl = buildWatchUrl(videoId, startSeconds);
   const iframeRef = useRef<HTMLIFrameElement>(null);
 
   const [embedUrl] = useState<string>(() =>
     typeof window !== 'undefined'
-      ? buildEmbedUrl(videoId, window.location.origin)
-      : buildEmbedUrl(videoId)
+      ? buildEmbedUrl(videoId, window.location.origin, startSeconds)
+      : buildEmbedUrl(videoId, undefined, startSeconds)
   );
 
   const [playerState, setPlayerState] = useState<PlayerState>('loading');
@@ -110,6 +111,7 @@ export default function YouTubePlayer({ videoId, title, className = '' }: YouTub
             src={embedUrl}
             title={title}
             allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+            referrerPolicy="strict-origin-when-cross-origin"
             allowFullScreen
             onLoad={handleIframeLoad}
             onError={handleIframeError}
